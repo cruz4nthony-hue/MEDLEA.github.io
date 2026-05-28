@@ -1,0 +1,4216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pill Dispenser — Arduino Source Codes</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --surface2: #181c24;
+    --border: #1e2430;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --accent4: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 20px 60px; }
+
+  header {
+    padding: 48px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 36px;
+  }
+
+  .header-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(0,229,255,0.08);
+    border: 1px solid rgba(0,229,255,0.2);
+    border-radius: 4px;
+    padding: 4px 12px;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .header-badge span { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 2s infinite; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(24px, 5vw, 42px);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+
+  .subtitle { color: var(--muted); font-size: 13px; letter-spacing: 0.5px; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    color: var(--muted);
+    padding: 10px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    bottom: -1px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tab-btn:hover { color: var(--text); background: var(--surface2); }
+
+  .tab-btn.active {
+    background: var(--surface);
+    border-color: var(--border);
+    border-bottom-color: var(--surface);
+    color: var(--text);
+  }
+
+  .tab-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* Code panel */
+  .code-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    overflow: hidden;
+  }
+
+  .code-toolbar {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .file-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  .file-chip {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    border: 1px solid;
+    letter-spacing: 0.5px;
+  }
+
+  .line-count { font-size: 11px; color: var(--muted); }
+
+  .action-btns { display: flex; gap: 8px; }
+
+  .action-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 14px;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .action-btn:hover { background: rgba(255,255,255,0.08); }
+  .action-btn.download {
+    background: rgba(0,229,255,0.08);
+    border-color: rgba(0,229,255,0.3);
+    color: var(--accent);
+  }
+  .action-btn.download:hover { background: rgba(0,229,255,0.15); }
+
+  /* Search */
+  .search-bar {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .search-input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    width: 240px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .search-info { font-size: 11px; color: var(--muted); }
+  .highlight { background: rgba(255, 200, 0, 0.25); border-radius: 2px; }
+
+  /* Code display */
+  .code-scroll { overflow-x: auto; overflow-y: auto; max-height: 520px; }
+
+  pre { counter-reset: line; padding: 20px 0; min-width: max-content; }
+  code { display: block; }
+
+  .code-line {
+    display: flex;
+    min-height: 22px;
+    font-size: 12.5px;
+    line-height: 22px;
+  }
+  .code-line:hover { background: rgba(255,255,255,0.03); }
+
+  .line-num {
+    width: 52px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 20px;
+    color: #2d3748;
+    user-select: none;
+    font-size: 11px;
+  }
+
+  .line-content { padding-right: 40px; white-space: pre; }
+
+  /* Syntax highlighting */
+  .kw  { color: #c792ea; }
+  .str { color: #c3e88d; }
+  .num { color: #f78c6c; }
+  .cmt { color: #546e7a; font-style: italic; }
+  .pre { color: #89ddff; }
+
+  @media (max-width: 600px) {
+    .tab-btn { font-size: 10px; padding: 8px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="header-badge"><span></span>EMBEDDED SYSTEMS PROJECT</div>
+    <h1>Pill Dispenser<br>Source Codes</h1>
+    <p class="subtitle">4 Arduino firmware files · ESP32-S3 · AI Thinker · ESP32 Dev</p>
+  </header>
+
+  <div class="tabs" id="tabRow"></div>
+  <div class="code-panel">
+    <div class="code-toolbar">
+      <div class="file-meta">
+        <span id="activeFileChip" class="file-chip" style="color:#00e5ff;border-color:rgba(0,229,255,0.4)">Loading...</span>
+        <span id="activeLineCount" class="line-count"></span>
+      </div>
+      <div class="action-btns">
+        <button class="action-btn" onclick="copyCode()">⎘ Copy all</button>
+        <button class="action-btn download" onclick="downloadCode()">↓ Download .ino</button>
+      </div>
+    </div>
+    <div class="search-bar">
+      <input class="search-input" id="searchInput" placeholder="Search in file…" oninput="doSearch(this.value)" />
+      <span class="search-info" id="searchInfo"></span>
+    </div>
+    <div class="code-scroll" id="codeScroll">
+      <pre><code id="codeDisplay"></code></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// FILES — paste your code inside the backtick strings below
+// Order: 1) ESP32-S3 Main  2) Arduino Dispensing
+//        3) Pill Detect    4) Voice Module
+// ═══════════════════════════════════════════════════════════════
+const FILES = [
+  {
+    name: "ESP32S3_MAIN.ino",
+    short: "ESP32-S3 Main",
+    color: "#00e5ff",
+    board: "ESP32-S3",
+    content: `#include <WiFi.h>
+#include <WiFiUDP.h>
+#include "esp_task_wdt.h"   
+#include <time.h>
+#include <Preferences.h>
+#include <Firebase_ESP_Client.h>
+#include <addons/TokenHelper.h>
+#include <addons/RTDBHelper.h>
+#include <SPI.h>
+#include <MFRC522.h>
+#include <DFRobotDFPlayerMini.h>
+#include <HardwareSerial.h>
+#include <SoftwareSerial.h>
+#include "soc/rtc_cntl_reg.h"
+
+
+#define NEXTION_RX      18
+#define NEXTION_TX      17
+#define DISPENSER_RX    15
+#define DISPENSER_TX    16
+#define BUZZER_PIN       2
+
+
+#define UDP_LISTEN_PORT  4210   
+
+#define RFID_SCK_PIN    36
+#define RFID_MISO_PIN   37
+#define RFID_MOSI_PIN   35
+#define RFID_SS_PIN     10
+#define RFID_RST_PIN     9
+
+
+#define TRACK_DONE_DISPENSING   1
+#define TRACK_ALERT             2
+#define TRACK_LOW_COUNT         3
+#define TRACK_WRONG_PILL        4
+
+#define TRACK_DONE_DURATION_MS  4500
+#define TRACK_ALERT_DURATION_MS 3500
+#define TRACK_LOW_DURATION_MS   3500
+#define TRACK_WRONG_DURATION_MS 5000
+
+#define SNOOZE_DURATION_MS  (5UL * 60UL * 1000UL)
+
+
+#define SCREEN_DIM_SEC  300
+
+
+#define VOTES_NEEDED      2    
+#define MAX_WRONG_VOTES   6    
+#define PILL_CONF_ACCEPT  0.50f  
+#define PILL_DETECT_TIMEOUT_MS 20000UL
+
+#define ALWAYS_HOME_BEFORE_MOVE  false
+
+static int pdCorrectVotes = 0;
+static int pdWrongVotes   = 0;
+
+
+DFRobotDFPlayerMini dfPlayer;
+bool dfPlayerReady = false;
+
+SoftwareSerial dfSerial(13, 14); 
+
+MFRC522 rfid(RFID_SS_PIN, RFID_RST_PIN);
+
+
+WiFiUDP udpIn;                
+char    udpBuf[512];           
+String  udpLine = "";         
+
+
+const char* ssid = "POCOX4GT";
+const char* password = "09201168172";
+const char* ntpServer          = "pool.ntp.org";
+const long  gmtOffset_sec      = 8 * 3600;
+const int   daylightOffset_sec = 0;
+
+
+#define API_KEY       "AIzaSyDcXYnkKk173YSoQOg0Vk8jNkYtvvb-KBA"
+#define DATABASE_URL  "https://dispenser-log-33bf0-default-rtdb.firebaseio.com/"
+#define USER_EMAIL    "dispenser821@gmail.com"
+#define USER_PASSWORD "0n1X642004$%$"
+
+FirebaseData   fbdo;
+FirebaseAuth   auth;
+FirebaseConfig config;
+
+
+const byte authorizedUIDs[][4] = {
+    {0x87, 0xA5, 0x38, 0x25},
+    {0x59, 0x29, 0x4C, 0x14},
+};
+const int numAuthorizedUIDs = sizeof(authorizedUIDs) / sizeof(authorizedUIDs[0]);
+
+bool   rfidAuthPending = false;
+String rfidReturnPage  = "";
+
+
+#define MAX_SLOTS 12
+#define MAX_MEDS  12
+
+
+struct Medication {
+    char name[32];
+    int  count;
+    int  threshold;
+    bool isAlerting;
+};
+
+struct Schedule {
+    bool enabled;
+    char name[32];
+    int  hour, minute, ampm, interval;
+    char days[8];
+    int  doses[MAX_MEDS];
+    int  nextAlertHour24, nextAlertMinute, nextAlertDay;
+    bool alerted;
+    unsigned long alertTriggeredTime;
+    int  reAlertCount;
+    bool dismissed;
+};
+
+struct TempMedSelection {
+    int medIndex;
+    int amount;
+};
+
+struct MedDispenseResult {
+    unsigned long timeMs;
+    char          expectedMed[32];
+    char          actualMed[32];
+    bool          correct;
+    bool          used;
+};
+
+static MedDispenseResult dispResults[MAX_SLOTS][MAX_MEDS];
+
+
+Schedule         slots[MAX_SLOTS];
+Medication       meds[MAX_MEDS];
+TempMedSelection tempMeds[MAX_MEDS];
+
+int currentSlot  = -1;
+int currentMed   = -1;
+int selectedMedSlot  = -1;
+int selectedMedIndex = -1;
+int activeAlertSlots[MAX_SLOTS];
+int activeAlertCount = 0;
+
+String currentPageName = "mainMenu";
+String prevPageName    = "mainMenu";
+String nextionBuffer   = "";
+int    nextionFFCount  = 0;          
+String dispenserBuffer = "";
+unsigned long lastClockUpdate = 0;
+
+bool dispenserReady      = false;
+bool currentlyDispensing = false;
+
+int    quickDispenseMedIndex = -1;
+int    quickDispenseAmount   = 1;
+int    missedScheduleSlot    = -1;
+String pendingDispenseType   = "";
+
+unsigned long snoozeUntil[MAX_SLOTS] = {};
+
+struct tm timeinfo;
+char timeStr[20];
+char dateStr[50];
+
+Preferences prefs;
+
+unsigned long lastAlertMillis  = 0;
+const unsigned long ALERT_INTERVAL = 10000;  
+
+String voiceBuffer         = "";  
+bool   voiceListening      = false;
+bool   lastDispenseByVoice = false;
+unsigned long voiceDetectAt     = 0;
+unsigned long voiceInferMsGlobal = 0;
+
+String  camBuffer   = "";    
+bool    camDetecting = false;
+
+enum PillDetectState { PD_IDLE, PD_WAITING, PD_DETECTING, PD_DONE };
+PillDetectState pdState        = PD_IDLE;
+int   pdExpectedMedIdx         = -1;
+int   pdWrongCount             = 0;
+int   pdCorrectFrameConf       = 0;
+String pdBestActualLabel       = "";
+unsigned long pdDetectStart    = 0;
+
+float   lastVoiceConfidence = 0;
+unsigned long lastVoiceInferMs = 0;
+unsigned long voiceDetectionToDispenseMs = 0;
+
+bool   wrongPillPending  = false;
+String wrongPillExpected = "";
+String wrongPillActual   = "";
+
+const char* STORAGE_PASSWORD = "4235";   
+String passwordBuffer        = "";
+bool   passwordAccessGranted = false;
+
+
+bool   preCheckWarned20[MAX_SLOTS]  = {};  
+bool   preCheckWarned10[MAX_SLOTS]  = {};  
+bool   preCheckDismissed[MAX_SLOTS] = {};  
+
+
+bool   inPreCheckWarning    = false;
+int    preCheckWarnSlot     = -1;
+int    preCheckWarnMinsLeft = 0;
+
+
+static unsigned long pillTimes[MAX_SLOTS][MAX_MEDS][12]  = {};
+static bool          pillCorrect[MAX_SLOTS][MAX_MEDS][12] = {};
+static int           pillDispCount[MAX_SLOTS][MAX_MEDS]   = {};
+
+unsigned long scheduledMinuteStartMs = 0;
+unsigned long alertPageShownMs       = 0;
+
+bool   gIsBackup[MAX_MEDS]    = {};
+String gBackupReason[MAX_MEDS];
+String gOriginalMed[MAX_MEDS];
+
+
+void refreshViewSchedulePage(String pageName);
+void refreshMissedSchedulePage(String pageName);
+void refreshMedSelect();
+void refreshQuickMedSelect();
+void refreshSetScheduleButtons();
+void refreshStorageDisplay();
+void loadSlotToForm(int idx);
+void clearForm();
+void fetchLogsFromFirebase();
+void runDispenseSequence(String dispenseType, String label, bool byVoice);
+void logMedicationDispensed(MedDispenseResult results[][MAX_MEDS],
+                            unsigned long totalScheduleTime,
+                            String dispenseType,
+                            bool byVoice,
+                            unsigned long voiceInferMs,
+                            bool anyWrong,
+                            float voiceConfidence);
+void sendToNextion(String command);
+void updateNextionClock();
+void parseCommand(String cmd);
+void sendToDispenser(String cmd);
+void initUDP();
+void handleUDPInput();
+void startPillDetect(int medIdx);
+void stopPillDetect();
+String buildProgressText(int doses[], int dispensed[], String labels[] = nullptr);
+void calculateNextAlert(int si);
+void calculateAllNextAlerts();
+void checkForAlerts();
+void checkPreSchedulePillCount();   
+void logPreCheckWarning(int si, int minsLeft, String detail);
+void saveMed(int idx);
+bool checkLowPillCounts();
+String normalizeMedName(String n);
+void logCannotDispense(int slotIdx, FirebaseJson& failedMeds, String dtype, bool byVoice = false);
+
+
+void flashWrongPillWarning() {
+    for (int i = 0; i < 6; i++) {
+        
+        sendToNextion("dispStatus.pco=63488");
+        sendToNextion("dispStatus.txt=\"!! WRONG PILL DETECTED !!\"");
+        delay(300);
+        
+        sendToNextion("dispStatus.pco=65535");
+        delay(300);
+    }
+    sendToNextion("dispStatus.pco=63488"); 
+}
+
+
+void showWrongPillPage(String expected, String actual) {
+    wrongPillExpected = expected;
+    wrongPillActual   = actual;
+    wrongPillPending  = true;
+    sendToNextion("page wrongPill");
+    currentPageName = "wrongPill";
+    delay(150);
+    sendToNextion("t_expected.txt=\"" + expected +"\"");
+    sendToNextion("t_actual.txt=\""+ actual +"\"");
+    sendToNextion("t_warn.txt=\"A different pill was dispensed than expected.\\rDo NOT consume this medication.\\rRemove the incorrect pill, then press Dismiss.\"");
+    playTrackAndWait(TRACK_WRONG_PILL, TRACK_WRONG_DURATION_MS);
+}
+
+
+void buzzerBeep(int count, int onMs = 200, int offMs = 200) {
+    for (int i = 0; i < count; i++) {
+        digitalWrite(BUZZER_PIN, HIGH); delay(onMs);
+        digitalWrite(BUZZER_PIN, LOW);
+        if (i < count - 1) delay(offMs);
+    }
+}
+
+
+void initDFPlayer() {
+    dfSerial.begin(9600);
+
+    
+    
+    delay(500);
+    
+    bool ok = false;
+    for (int attempt = 0; attempt < 3; attempt++) {
+        if (dfPlayer.begin(dfSerial)) {
+            ok = true;
+            break;
+        }
+        delay(500);
+
+    }
+    
+    if (ok) {
+        dfPlayerReady = true;
+        dfPlayer.volume(20);
+        dfPlayer.EQ(DFPLAYER_EQ_NORMAL);
+        delay(200);
+
+    } else {
+        dfPlayerReady = false;
+
+    }
+}
+
+void playTrackAndWait(int track, unsigned long durationMs) {
+    if (!dfPlayerReady) return;
+    dfPlayer.play(track);
+    unsigned long end = millis() + durationMs + 200;
+    while (millis() < end) {
+         yield();          
+        delay(50);
+    }
+}
+
+void playTrack(int track) {
+    if (dfPlayerReady) dfPlayer.play(track);
+}
+
+
+void initRFID() {
+
+    SPI.begin(RFID_SCK_PIN, RFID_MISO_PIN, RFID_MOSI_PIN, RFID_SS_PIN);
+    rfid.PCD_Init();
+    delay(100); yield();
+    byte v = rfid.PCD_ReadRegister(rfid.VersionReg);
+    if (v == 0x91 || v == 0x92)
+    else
+}
+
+bool checkRFIDAuth() {
+    if (!rfid.PICC_IsNewCardPresent()) return false;
+    if (!rfid.PICC_ReadCardSerial())   return false;
+    for (int a = 0; a < numAuthorizedUIDs; a++) {
+        bool match = true;
+        for (byte b = 0; b < 4; b++)
+            if (rfid.uid.uidByte[b] != authorizedUIDs[a][b]) { match = false; break; }
+        if (match) { rfid.PICC_HaltA(); rfid.PCD_StopCrypto1(); return true; }
+    }
+    rfid.PICC_HaltA(); rfid.PCD_StopCrypto1(); return false;
+}
+
+void handleRFIDCheck() {
+    if (!rfidAuthPending) return;
+    if (checkRFIDAuth()) {
+        rfidAuthPending = false;
+        sendToNextion("page " + rfidReturnPage);
+        currentPageName = rfidReturnPage;
+        rfidReturnPage  = "";
+        delay(150);
+        
+        if (currentPageName == "storageRefill" && currentMed >= 0 && currentMed < MAX_MEDS) {
+            sendToNextion("medNameInput.txt=\"" + String(meds[currentMed].name) + "\"");
+            sendToNextion("medCountInput.val=" + String(meds[currentMed].count));
+        }
+    }
+}
+
+
+#define WROOM_LISTEN_PORT 4211
+IPAddress wroomIP;
+bool      wroomIPKnown = false;
+
+
+void initUDP() {
+    udpIn.begin(UDP_LISTEN_PORT);
+
+
+}
+
+
+void handleUDPInput() {
+    
+    int pktSize;
+    while ((pktSize = udpIn.parsePacket()) > 0) {
+        
+        memset(udpBuf, 0, sizeof(udpBuf));
+        int len = udpIn.read(udpBuf, sizeof(udpBuf) - 1);
+        udpBuf[len] = 0;
+        String line = String(udpBuf);
+        line.trim();
+        if (line.length() == 0) continue;
+
+        
+        if (line == "WROOM|READY") {
+            wroomIP      = udpIn.remoteIP();
+            wroomIPKnown = true;
+
+            continue;   
+        }
+        
+        
+        if (line.startsWith("VOICE|")) {
+
+            
+            int p1 = line.indexOf('|');
+            int p2 = line.indexOf('|', p1 + 1);
+            int p3 = line.indexOf('|', p2 + 1);
+            String label = line.substring(p1 + 1, p2);
+            float  conf = line.substring(p2 + 1, p3).toFloat();
+            voiceInferMsGlobal = line.substring(p3 + 1).toInt();
+            
+            lastVoiceConfidence = conf;
+            lastVoiceInferMs = voiceInferMsGlobal;
+
+
+            if (label == "dispense") {
+                lastDispenseByVoice = true;
+                voiceDetectAt = millis();
+                
+                if (currentPageName == "alert" && activeAlertCount > 0 &&
+                    millis() - alertPageShownMs > 5000) {  
+
+                    parseCommand("DISPENSE|NOW");
+                } else {
+
+                    lastDispenseByVoice = false;  
+                }
+            }
+            continue;
+        }
+
+        
+        if (line.startsWith("PILL|")) {
+            udpLine = line;   
+            continue;         
+        }
+    } 
+}
+
+
+void initCamSerial() {  }
+
+void startPillDetect(int medIdx) {
+    if (medIdx < 0 || medIdx >= MAX_MEDS) {
+
+        return;
+    }
+    
+    pdExpectedMedIdx   = medIdx;
+    pdWrongCount       = 0;
+    pdCorrectVotes     = 0;   
+    pdWrongVotes       = 0;   
+    pdBestActualLabel  = "";
+    pdCorrectFrameConf = 0;
+    pdDetectStart      = millis();
+    camDetecting       = true;
+    udpLine            = "";
+
+    while (udpIn.parsePacket() > 0) {
+        udpIn.read(udpBuf, sizeof(udpBuf) - 1);
+    }
+    
+
+
+}
+
+
+void stopPillDetect() {
+    camDetecting     = false;
+    pdExpectedMedIdx = -1;
+    udpLine          = "";
+    
+    while (udpIn.parsePacket() > 0) {
+        udpIn.read(udpBuf, sizeof(udpBuf) - 1);
+    }
+
+}
+
+
+int evaluatePillDetect() {
+    if (!camDetecting) return 0;
+
+    
+    if (millis() - pdDetectStart > PILL_DETECT_TIMEOUT_MS) {
+
+        
+        if (pdBestActualLabel == "") {
+            pdBestActualLabel = "empty";
+        }
+        return -1; 
+    }
+
+    handleUDPInput();
+    if (udpLine.length() == 0) return 0;
+
+    String line = udpLine;
+    udpLine = "";
+
+    int p1 = line.indexOf('|');
+    int p2 = line.indexOf('|', p1 + 1);
+    String detLabel = line.substring(p1 + 1, p2);
+    float  detConf  = line.substring(p2 + 1).toFloat();
+
+    
+    
+    if (detLabel == "empty" || detLabel == "Empty") {
+        return 0; 
+    }
+
+    
+    if (detConf < PILL_CONF_ACCEPT) {
+        if ((detLabel == "empty" || detLabel == "Empty") && pdCorrectVotes == 0) {
+            pdWrongVotes++;
+            if (pdBestActualLabel == "") pdBestActualLabel = "empty";
+            if (pdWrongVotes >= MAX_WRONG_VOTES) return -1;
+        }
+        return 0;
+    }
+
+
+    String expected = (pdExpectedMedIdx >= 0)
+                    ? normalizeMedName(String(meds[pdExpectedMedIdx].name))
+                    : "";
+    String detNorm  = normalizeMedName(detLabel);
+    String detLower = detNorm; detLower.toLowerCase();
+    String expLower = expected; expLower.toLowerCase();
+    
+    bool isCorrect = (detLower == expLower);
+
+    if (isCorrect) {
+        pdCorrectVotes++;
+        pdWrongVotes = 0;   
+        pdBestActualLabel = detLabel;
+        pdCorrectFrameConf = (int)(detConf * 1000);
+        if (pdCorrectVotes >= VOTES_NEEDED) {
+            return 1; 
+        }
+    } else {
+        if (millis() - pdDetectStart > 500) {  
+            pdWrongVotes++;
+            if (pdBestActualLabel == "") pdBestActualLabel = detLabel;
+            if (pdWrongVotes >= MAX_WRONG_VOTES) return -1;
+        } else {
+
+        }
+    }
+
+    return 0;
+}
+
+
+void sendToDispenser(String cmd) {
+    Serial2.println(cmd);
+
+}
+
+bool waitForDispenser(String prefix, unsigned long timeoutMs) {
+    unsigned long start = millis();
+    String buf = "";
+    while (millis() - start < timeoutMs) {
+        yield();
+        while (Serial2.available()) {
+            char ch = Serial2.read();
+            if (ch == '\n' || ch == '\r') {
+                buf.trim();
+                if (buf.length() > 0) {
+                    if (buf.startsWith(prefix)) {
+
+                        return true;
+                    }
+                    
+                    parseDispenserResponse(buf);
+                    buf = "";
+                }
+            } else {
+                buf += ch;
+            }
+        }
+        delay(10);
+    }
+
+    return false;
+}
+
+void handleDispenserInput() {
+    while (Serial2.available() > 0) {
+        char c = Serial2.read();
+        if (c == '\n' || c == '\r') {
+            if (dispenserBuffer.length() > 0) {
+                parseDispenserResponse(dispenserBuffer);
+                dispenserBuffer = "";
+            }
+        } else { dispenserBuffer += c; }
+    }
+}
+
+void parseDispenserResponse(String response) {
+    response.trim();
+
+    if (response == "DISPENSER|READY")    { dispenserReady = true;       return; }
+    if (response == "PONG")               { dispenserReady = true;       return; } 
+    if (response.startsWith("START|"))    { currentlyDispensing = true;  return; }
+    if (response.startsWith("PROGRESS|")) {                               return; }
+    if (response.startsWith("OK|"))       { currentlyDispensing = false; return; }
+    if (response.startsWith("ERROR|"))    { currentlyDispensing = false; return; }
+}
+
+
+MedDispenseResult dispenseOneMed(int slotIdx, int medIdx, int amount) {
+    MedDispenseResult res;
+    res.used    = true;
+    res.correct = false;
+    res.timeMs  = 0;
+    String normExp = normalizeMedName(String(meds[medIdx].name));
+    strncpy(res.expectedMed, normExp.c_str(), 31); res.expectedMed[31] = 0;
+    strncpy(res.actualMed,   "Unknown",          31); res.actualMed[31]  = 0;
+
+    unsigned long t0 = millis();
+
+    
+    sendToDispenser("DISPENSE|" + String(medIdx + 1) + "|1");
+
+    
+    bool ready = waitForDispenser("PILL_READY|", 30000UL);
+    if (!ready) {
+
+        sendToDispenser("RELEASE_PLATFORM");
+        waitForDispenser("PLATFORM|RELEASED", 8000UL);
+        strncpy(res.actualMed, "NO_SIGNAL", 31); res.actualMed[31] = 0;
+        res.timeMs = millis() - t0;
+        return res;
+    }
+
+    
+    startPillDetect(medIdx);
+
+    
+    int evalResult = 0;
+    while (evalResult == 0) {
+        evalResult = evaluatePillDetect();
+        yield();
+        delay(50);
+    }
+
+     stopPillDetect();
+
+    
+    sendToDispenser("RELEASE_PLATFORM");
+    waitForDispenser("PLATFORM|RELEASED", 8000UL);
+
+    if (pdBestActualLabel == "empty" || pdBestActualLabel.length() == 0) {
+        strncpy(res.actualMed, "empty", 31);
+        res.actualMed[31] = 0;
+        res.correct = false;
+    } else {
+        strncpy(res.actualMed, pdBestActualLabel.c_str(), 31);
+        res.actualMed[31] = 0;
+        res.correct = (evalResult == 1);  
+    }
+
+    res.timeMs = millis() - t0;
+
+    return res;
+}
+
+String buildProgressText(int doses[], int dispensed[], String labels[]) {
+    String txt = "";
+    int count = 0;
+    for (int m = 0; m < MAX_MEDS; m++) {
+        if (doses[m] > 0) {
+            if (count > 0 && count % 2 == 0) txt += "\\r";      
+            else if (count > 0 && count % 2 != 0) txt += ", ";  
+            String name = (labels != nullptr && labels[m].length() > 0)
+                          ? labels[m]
+                          : String(meds[m].name);
+            txt += name + " " + String(dispensed[m]) + "/" + String(doses[m]);
+            count++;
+        }
+    }
+    return txt.length() > 0 ? txt : "Please wait...";
+}
+
+
+String normalizeMedName(String n) {
+    n.trim();
+    n.replace('<', '(');
+    n.replace('>', ')');
+    return n;
+}
+
+String getBaseName(const char* medName) {
+    String n = normalizeMedName(String(medName));  
+    int idx = n.indexOf('(');
+    if (idx < 0) return n;
+    String base = n.substring(0, idx);
+    base.trim();
+    return base;
+}
+
+int getMgValue(const char* medName) {
+    String n = normalizeMedName(String(medName));
+    n.toLowerCase();
+    int start = n.indexOf('(');
+    if (start < 0) return 0;
+    int mgEnd = n.indexOf("mg)", start);
+    int gEnd  = n.indexOf("g)",  start);
+    if (mgEnd > start) return n.substring(start + 1, mgEnd).toInt();
+    else if (gEnd > start) return n.substring(start + 1, gEnd).toInt() * 1000;
+    return 0;
+}
+
+int findBackupMed(int primaryMedIdx, int neededMg, int &backupCount) {
+    if (primaryMedIdx < 0 || primaryMedIdx >= MAX_MEDS) return -1;
+    if (neededMg <= 0) return -1;
+    
+    String primaryBase = getBaseName(meds[primaryMedIdx].name);
+    String pLower = primaryBase; pLower.toLowerCase();
+    
+    for (int i = 0; i < MAX_MEDS; i++) {
+        if (i == primaryMedIdx) continue;
+        if (strcmp(meds[i].name, "Empty") == 0) continue;
+        
+        String cLower = getBaseName(meds[i].name); cLower.toLowerCase();
+        if (pLower != cLower) continue;
+        
+        int candidateMg = getMgValue(meds[i].name);
+        if (candidateMg <= 0) continue;
+        
+        
+        if (neededMg % candidateMg == 0) {
+            int count = neededMg / candidateMg;
+            if (meds[i].count >= count) {
+                backupCount = count;
+
+                return i;
+            }
+        }
+        else if (candidateMg % neededMg == 0) {
+            if (meds[i].count >= 1) {
+                backupCount = 1;
+
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+
+void logCannotDispense(int slotIdx, FirebaseJson& failedMeds, String dtype, bool byVoice) {
+    if (!Firebase.ready() || !getLocalTime(&timeinfo)) return;
+    char date[11], hour[3], dt[12];
+    snprintf(date, sizeof(date), "%04d-%02d-%02d",
+             timeinfo.tm_year+1900, timeinfo.tm_mon+1, timeinfo.tm_mday);
+    snprintf(hour, sizeof(hour), "%02d", timeinfo.tm_hour);
+    int h12 = timeinfo.tm_hour; String ap = "AM";
+    if (h12 == 0) h12 = 12; else if (h12 >= 12) { ap = "PM"; if (h12 > 12) h12 -= 12; }
+    snprintf(dt, sizeof(dt), "%02d:%02d:%02d %s", h12, timeinfo.tm_min, timeinfo.tm_sec, ap.c_str());
+
+    unsigned long alertLatencyMs = (scheduledMinuteStartMs > 0 && alertPageShownMs >= scheduledMinuteStartMs)
+                                   ? (alertPageShownMs - scheduledMinuteStartMs) : 0;
+    String path = String("/") + date + "/" + hour + "/log_" + String(millis());
+    FirebaseJson json;
+    json.set("scheduleName",      slotIdx >= 0 ? String(slots[slotIdx].name) : "QUICK");
+    json.set("DT",                dt);
+    json.set("alertLatencyMs",    (int)alertLatencyMs);
+    json.set("R",                 "Error - Cannot Dispense");
+    json.set("status",            "cannot_dispense");
+    json.set("dispenseType",      dtype);
+    json.set("dispenseMethod",    byVoice
+        ? buildDispenseMethodString(true, voiceInferMsGlobal, voiceInferMsGlobal, lastVoiceConfidence)
+        : "Button");
+    json.set("totalScheduleTime", "—");
+    json.set("medDispenseTimes",  failedMeds);
+    Firebase.RTDB.setJSON(&fbdo, path.c_str(), &json);
+}
+
+
+void runDispenseSequence(String dispenseType, String label, bool byVoice) {
+
+    if (dispenseType == "SCHEDULED" || dispenseType == "MISSED") {
+        FirebaseJson failedMeds;
+        bool anyBlocked   = false;
+        String lowPillMsg = "CANNOT DISPENSE!";
+        int firstSi       = -1;
+
+        auto checkMed = [&](int si, int m) {
+            if (slots[si].doses[m] <= 0) return;
+            int neededMg    = getMgValue(meds[m].name);
+            int neededPills = slots[si].doses[m];
+            int requiredMg  = neededMg * neededPills;
+            if (meds[m].count >= neededPills) return; 
+
+            
+            int bc1 = 0, bi1 = (requiredMg > 0) ? findBackupMed(m, requiredMg, bc1) : -1;
+            bool hasTotalMg = (bi1 >= 0 && meds[bi1].count >= bc1);
+            int bc2 = 0, bi2 = findBackupMed(m, neededMg, bc2);
+            bool hasPerPill = (bi2 >= 0 && meds[bi2].count >= bc2 * neededPills);
+
+            if (!hasTotalMg && !hasPerPill) {
+                anyBlocked = true;
+                if (firstSi < 0) firstSi = si;
+                FirebaseJson entry;
+                String normName = normalizeMedName(String(meds[m].name));
+                entry.set("expected", normName);
+                entry.set("actual",   "—");
+                entry.set("time",     "—");
+                entry.set("result",   "cannot_dispense");
+                entry.set("reason",   normName + " needs " + String(neededPills) +
+                                      " but only " + String(meds[m].count) +
+                                      " available. No valid backup.");
+                failedMeds.set(normName, entry);
+                lowPillMsg += "\\r" + String(meds[m].name) +
+                              ": need " + String(neededPills) +
+                              " have " + String(meds[m].count);
+            }
+        };
+
+        if (dispenseType == "SCHEDULED") {
+            for (int i = 0; i < activeAlertCount; i++) {
+                int si = activeAlertSlots[i];
+                for (int m = 0; m < MAX_MEDS; m++) checkMed(si, m);
+            }
+        } else { 
+            int si = missedScheduleSlot;
+            if (si >= 0 && si < MAX_SLOTS && slots[si].enabled)
+                for (int m = 0; m < MAX_MEDS; m++) checkMed(si, m);
+        }
+
+        if (anyBlocked) {
+            sendToNextion("page lowCount");
+            currentPageName = "lowCount";
+            delay(150);
+            sendToNextion("lowPill.txt=\"" + lowPillMsg + "\\rRefill and try again.\"");
+            logCannotDispense(firstSi, failedMeds, dispenseType, byVoice);
+            buzzerBeep(3, 200, 100);
+            playTrack(TRACK_LOW_COUNT);
+            return;
+        }
+    }
+
+    
+    static unsigned long lastFirebaseKeepAlive = 0;
+    pendingDispenseType = "";
+
+    sendToNextion("page dispensing");
+    currentPageName = "dispensing";
+    delay(150);
+    sendToNextion("dispTitle.txt=\"" + label + "\"");
+    sendToNextion("dispStatus.txt=\"Dispensing in Progress...\"");
+    sendToNextion("dispMed.txt=\"Please wait...\"");
+
+    unsigned long dispenseStartMs = millis();
+    unsigned long voiceInferMs    = 0;
+    if (byVoice && voiceDetectAt > 0) {
+        voiceInferMs  = dispenseStartMs - voiceDetectAt;
+        voiceDetectAt = 0;
+    }
+
+    memset(dispResults, 0, sizeof(dispResults));
+    memset(pillTimes,     0, sizeof(pillTimes));
+    memset(pillCorrect,   0, sizeof(pillCorrect));
+    memset(pillDispCount, 0, sizeof(pillDispCount));
+    memset(gIsBackup, 0, sizeof(gIsBackup));
+    for (int i = 0; i < MAX_MEDS; i++) { gBackupReason[i] = ""; gOriginalMed[i] = ""; }
+    MedDispenseResult (&results)[MAX_SLOTS][MAX_MEDS] = dispResults;
+
+    unsigned long scheduleStart = millis();
+    int totalDoses[MAX_MEDS]     = {};
+    int dispensedCount[MAX_MEDS] = {};
+    String backupLabel[MAX_MEDS] = {};   
+    bool   isBackup[MAX_MEDS]    = {};   
+    bool anyWrong       = false;
+    String wrongExp     = "";  
+    String wrongAct     = ""; 
+    bool lowPillsFound  = false;
+
+    
+    if (dispenseType == "QUICK") {
+        int m = quickDispenseMedIndex, amt = quickDispenseAmount;
+        if (m >= 0 && m < MAX_MEDS) totalDoses[m] = amt;
+    } else if (dispenseType == "MISSED") {
+        int si = missedScheduleSlot;
+        if (si >= 0 && si < MAX_SLOTS && slots[si].enabled)
+            for (int m = 0; m < MAX_MEDS; m++) totalDoses[m] = slots[si].doses[m];
+    } else {
+        for (int i = 0; i < activeAlertCount; i++) {
+            int si = activeAlertSlots[i];
+            for (int m = 0; m < MAX_MEDS; m++) totalDoses[m] += slots[si].doses[m];
+        }
+    }
+
+
+    
+    if (dispenseType == "QUICK") {
+        int m = quickDispenseMedIndex, amt = quickDispenseAmount;
+        if (m >= 0 && m < MAX_MEDS) {
+            totalDoses[m] = amt;
+            sendToNextion("dispMed.txt=\"" + buildProgressText(totalDoses, dispensedCount, backupLabel) + "\"");
+            for (int pill = 0; pill < amt; pill++) {
+                sendToNextion("dispStatus.txt=\"Dispensing " +
+                              String(meds[m].name) + " " +
+                              String(pill + 1) + "/" + String(amt) + "...\"");
+                sendToNextion("dispStatus.pco=65535");
+                udpLine = "";                    
+                MedDispenseResult r = dispenseOneMed(0, m, 1);
+                results[0][m] = r;
+                udpLine = "";    
+                { int pi = pillDispCount[0][m]++; if (pi < 12) { pillTimes[0][m][pi] = r.timeMs; pillCorrect[0][m][pi] = r.correct; } }
+                if (!r.correct) {
+                    anyWrong = true;
+                    wrongExp += (wrongExp == "" ? "" : "\\r") + String(r.expectedMed);
+                    wrongAct += (wrongAct == "" ? "" : "\\r") + String(r.actualMed);
+                    flashWrongPillWarning();
+                } else {
+                    meds[m].count--;
+                    saveMed(m);
+                }
+                dispensedCount[m]++;
+                if (pill < amt - 1) {
+                    udpLine = "";
+                    int _p; while ((_p = udpIn.parsePacket()) > 0) udpIn.read(udpBuf, sizeof(udpBuf)-1);
+                    delay(200);
+                }
+                sendToNextion("dispMed.txt=\"" + buildProgressText(totalDoses, dispensedCount, backupLabel) + "\"");
+                if (millis() - lastFirebaseKeepAlive > 30000) {
+                    lastFirebaseKeepAlive = millis();
+                    if (Firebase.ready()) Firebase.RTDB.setString(&fbdo, "/keepalive", String(millis()));
+                }
+            }
+        } 
+    
+    
+} else if (dispenseType == "MISSED") {
+    int si = missedScheduleSlot;
+    if (si >= 0 && si < MAX_SLOTS && slots[si].enabled) {
+
+        memset(totalDoses, 0, sizeof(totalDoses));
+        
+        for (int m = 0; m < MAX_MEDS; m++) {
+            if (slots[si].doses[m] <= 0) continue;
+            
+            int neededMg = getMgValue(meds[m].name);
+            int neededPills = slots[si].doses[m];
+            int requiredMg = neededMg * neededPills;
+            
+            if (meds[m].count < neededPills && requiredMg > 0) {
+                
+                int backupPillsNeeded = 0;
+                int backupIdx = findBackupMed(m, requiredMg, backupPillsNeeded);
+                
+                if (backupIdx >= 0 && meds[backupIdx].count >= backupPillsNeeded) {
+                    totalDoses[m] = 0;
+                    totalDoses[backupIdx] = backupPillsNeeded;
+                    backupLabel[backupIdx] = "Backup:" + String(meds[backupIdx].name);
+                    isBackup[backupIdx] = true;
+
+                } else {
+                    
+                    int perPillBackupCount = 0;
+                    backupIdx = findBackupMed(m, neededMg, perPillBackupCount);
+                    if (backupIdx >= 0 && meds[backupIdx].count >= perPillBackupCount * neededPills) {
+                        totalDoses[m] = 0;
+                        totalDoses[backupIdx] = perPillBackupCount * neededPills;
+                        backupLabel[backupIdx] = "Backup:" + String(meds[backupIdx].name);
+                        isBackup[backupIdx] = true;
+
+                    } else {
+                        totalDoses[m] = neededPills;
+
+                    }
+                }
+            } else {
+                totalDoses[m] = neededPills;
+            }
+        }
+        sendToNextion("dispMed.txt=\"" + buildProgressText(totalDoses, dispensedCount, backupLabel) + "\"");
+
+        
+        for (int m = 0; m < MAX_MEDS; m++) {
+            if (slots[si].doses[m] <= 0) continue;
+            int neededMg = getMgValue(meds[m].name);
+            int actualMed = m;
+            int pillsNeeded = slots[si].doses[m];
+            int requiredMg = neededMg * pillsNeeded;
+
+            if (meds[m].count < pillsNeeded) {
+                if (neededMg > 0) {
+                    int backupCount = 0;
+                    
+                    int backupIdx = findBackupMed(m, requiredMg, backupCount);
+                    if (backupIdx >= 0 && meds[backupIdx].count >= backupCount) {
+                        actualMed = backupIdx;
+                        pillsNeeded = backupCount;
+                        backupLabel[actualMed] = "Backup:" + String(meds[actualMed].name);
+                        isBackup[actualMed] = true;
+                        gIsBackup[actualMed] = true;
+                        gOriginalMed[actualMed] = String(meds[m].name) + " x" + String(slots[si < 0 ? 0 : si].doses[m] > 0 ? slots[si].doses[m] : 1);
+                        gBackupReason[actualMed] = String(meds[m].name) + " x" + String(slots[si].doses[m]) +
+                                        " out of stock. Substituted with " +
+                                        String(meds[actualMed].name) + " x" + String(pillsNeeded) +
+                                        " to meet equivalent dose.";
+                        totalDoses[m] = 0;
+                        totalDoses[actualMed] = pillsNeeded;
+                        sendToNextion("dispMed.txt=\"" + buildProgressText(totalDoses, dispensedCount, backupLabel) + "\"");
+
+                    } else {
+                        
+                        backupIdx = findBackupMed(m, neededMg, backupCount);
+                        int totalBackup = backupCount * pillsNeeded;
+                        if (backupIdx >= 0 && meds[backupIdx].count >= totalBackup) {
+                            actualMed = backupIdx;
+                            pillsNeeded = totalBackup;
+                            backupLabel[actualMed] = "Backup:" + String(meds[actualMed].name);
+                            isBackup[actualMed] = true;
+                            gIsBackup[actualMed] = true;
+                            gOriginalMed[actualMed] = String(meds[m].name) + " x" + String(slots[si < 0 ? 0 : si].doses[m] > 0 ? slots[si].doses[m] : 1);
+                            gBackupReason[actualMed] = String(meds[m].name) + " x" + String(slots[si].doses[m]) +
+                                                " out of stock. Substituted with " +
+                                                String(meds[actualMed].name) + " x" + String(pillsNeeded) +
+                                                " to meet equivalent dose.";
+                            totalDoses[m] = 0;
+                            totalDoses[actualMed] = pillsNeeded;
+                            sendToNextion("dispMed.txt=\"" + buildProgressText(totalDoses, dispensedCount, backupLabel) + "\"");
+
+                        } else {
+                            sendToNextion("page lowCount");
+                            currentPageName = "lowCount";
+                            delay(150);
+                            sendToNextion("lowPill.txt=\"CANNOT DISPENSE!\\r" + String(meds[m].name) +
+                                          " out of stock.\\rNo valid backup found.\\rRefill and try again.\"");
+                            buzzerBeep(3, 200, 100);
+                            playTrack(TRACK_LOW_COUNT);
+                            return;
+                        }
+                    }
+                } else {
+                    sendToNextion("page lowCount");
+                    currentPageName = "lowCount";
+                    delay(150);
+                    sendToNextion("lowPill.txt=\"CANNOT DISPENSE!\\r" + String(meds[m].name) +
+                                  ": need " + String(pillsNeeded) + " have " + String(meds[m].count) +
+                                  "\\rRefill and try again.\"");
+                    buzzerBeep(3, 200, 100);
+                    playTrack(TRACK_LOW_COUNT);
+                    return;
+                }
+            }
+
+            for (int pill = 0; pill < pillsNeeded; pill++) {
+                String prefix = isBackup[actualMed] ? "Backup: " : "Dispensing ";
+                sendToNextion("dispStatus.txt=\"" + prefix + String(meds[actualMed].name) +
+                              " (" + String(pill + 1) + "/" + String(pillsNeeded) + ")\"");
+                sendToNextion("dispStatus.pco=65535");
+                udpLine = "";
+                MedDispenseResult r = dispenseOneMed(si, actualMed, 1);
+                results[si][actualMed] = r;
+                udpLine = "";
+                { int pi = pillDispCount[si][actualMed]++; if (pi < 12) { pillTimes[si][actualMed][pi] = r.timeMs; pillCorrect[si][actualMed][pi] = r.correct; } }
+                if (!r.correct) {
+                    anyWrong = true;
+                    wrongExp += (wrongExp == "" ? "" : "\\r") + String(r.expectedMed);
+                    wrongAct += (wrongAct == "" ? "" : "\\r") + String(r.actualMed);
+                    flashWrongPillWarning();
+                } else {
+                    meds[actualMed].count--;
+                    saveMed(actualMed);
+                }
+                dispensedCount[actualMed]++;
+                if (pill < pillsNeeded - 1) {
+                    udpLine = "";
+                    int _p; while ((_p = udpIn.parsePacket()) > 0) udpIn.read(udpBuf, sizeof(udpBuf)-1);
+                    delay(200);
+                }
+                sendToNextion("dispMed.txt=\"" + buildProgressText(totalDoses, dispensedCount, backupLabel) + "\"");
+                if (millis() - lastFirebaseKeepAlive > 30000) {
+                    lastFirebaseKeepAlive = millis();
+                    if (Firebase.ready()) Firebase.RTDB.setString(&fbdo, "/keepalive", String(millis()));
+                }
+            }
+        }
+    }
+    
+    } else {
+        int alertCountSnapshot = activeAlertCount;
+        int alertSlotsSnapshot[MAX_SLOTS];
+        memcpy(alertSlotsSnapshot, activeAlertSlots, sizeof(int) * alertCountSnapshot);
+        memset(totalDoses, 0, sizeof(totalDoses));
+        
+        
+        for (int i = 0; i < alertCountSnapshot; i++) {
+            int si = alertSlotsSnapshot[i];
+            for (int m = 0; m < MAX_MEDS; m++) {
+                if (slots[si].doses[m] <= 0) continue;
+                
+                int neededMg = getMgValue(meds[m].name);
+                int neededPills = slots[si].doses[m];
+                int requiredMg = neededMg * neededPills;
+                
+                if (meds[m].count < neededPills && requiredMg > 0) {
+                    
+                    int backupPillsNeeded = 0;
+                    int backupIdx = findBackupMed(m, requiredMg, backupPillsNeeded);
+                    
+                    if (backupIdx >= 0 && meds[backupIdx].count >= backupPillsNeeded) {
+                        totalDoses[m] = 0;
+                        totalDoses[backupIdx] += backupPillsNeeded;
+                        backupLabel[backupIdx] = "Backup:" + String(meds[backupIdx].name);
+                        isBackup[backupIdx] = true;
+
+                    } else {
+                        
+                        int perPillBackupCount = 0;
+                        backupIdx = findBackupMed(m, neededMg, perPillBackupCount);
+                        if (backupIdx >= 0 && meds[backupIdx].count >= perPillBackupCount * neededPills) {
+                            totalDoses[m] = 0;
+                            totalDoses[backupIdx] += perPillBackupCount * neededPills;
+                            backupLabel[backupIdx] = "Backup:" + String(meds[backupIdx].name);
+                            isBackup[backupIdx] = true;
+
+                        } else {
+                            totalDoses[m] += neededPills;
+
+                        }
+                    }
+                } else {
+                    totalDoses[m] += neededPills;
+                }
+            }
+        }
+        sendToNextion("dispMed.txt=\"" + buildProgressText(totalDoses, dispensedCount, backupLabel) + "\"");
+
+        
+        for (int i = 0; i < alertCountSnapshot; i++) {
+            int si = alertSlotsSnapshot[i];
+            for (int m = 0; m < MAX_MEDS; m++) {
+                if (slots[si].doses[m] <= 0) continue;
+                int neededMg = getMgValue(meds[m].name);
+                int actualMed = m;
+                int pillsNeeded = slots[si].doses[m];
+                int requiredMg = neededMg * pillsNeeded;
+
+                if (meds[m].count < pillsNeeded) {
+                    if (neededMg > 0) {
+                        int backupCount = 0;
+                        
+                        int backupIdx = findBackupMed(m, requiredMg, backupCount);
+                        if (backupIdx >= 0 && meds[backupIdx].count >= backupCount) {
+                            actualMed = backupIdx;
+                            pillsNeeded = backupCount;
+                            backupLabel[actualMed] = "Backup:" + String(meds[actualMed].name);
+                            isBackup[actualMed] = true;
+                            gIsBackup[actualMed] = true;
+                            gOriginalMed[actualMed] = String(meds[m].name) + " x" + String(slots[si < 0 ? 0 : si].doses[m] > 0 ? slots[si].doses[m] : 1);
+                            gBackupReason[actualMed] = String(meds[m].name) + " x" + String(slots[si].doses[m]) +
+                                        " out of stock. Substituted with " +
+                                        String(meds[actualMed].name) + " x" + String(pillsNeeded) +
+                                        " to meet equivalent dose.";
+                            totalDoses[m] = 0;
+                            totalDoses[actualMed] = pillsNeeded;
+                            sendToNextion("dispMed.txt=\"" + buildProgressText(totalDoses, dispensedCount, backupLabel) + "\"");
+
+                        } else {
+                            
+                            backupIdx = findBackupMed(m, neededMg, backupCount);
+                            int totalBackup = backupCount * pillsNeeded;
+                            if (backupIdx >= 0 && meds[backupIdx].count >= totalBackup) {
+                                actualMed = backupIdx;
+                                pillsNeeded = totalBackup;
+                                backupLabel[actualMed] = "Backup:" + String(meds[actualMed].name);
+                                isBackup[actualMed] = true;
+                                gIsBackup[actualMed] = true;
+                                gOriginalMed[actualMed] = String(meds[m].name) + " x" + String(slots[si < 0 ? 0 : si].doses[m] > 0 ? slots[si].doses[m] : 1);
+                                gBackupReason[actualMed] = String(meds[m].name) + " x" + String(slots[si].doses[m]) +
+                                                    " out of stock. Substituted with " +
+                                                    String(meds[actualMed].name) + " x" + String(pillsNeeded) +
+                                                    " to meet equivalent dose.";
+                                totalDoses[m] = 0;
+                                totalDoses[actualMed] = pillsNeeded;
+                                sendToNextion("dispMed.txt=\"" + buildProgressText(totalDoses, dispensedCount, backupLabel) + "\"");
+
+                            } else {
+                                sendToNextion("page lowCount");
+                                currentPageName = "lowCount";
+                                delay(150);
+                                sendToNextion("lowPill.txt=\"CANNOT DISPENSE!\\r" + String(meds[m].name) +
+                                            " out of stock.\\rNo valid backup found.\\rRefill and try again.\"");
+                                buzzerBeep(3, 200, 100);
+                                playTrack(TRACK_LOW_COUNT);
+                                return;
+                            }
+                        }
+                    } else {
+                        sendToNextion("page lowCount");
+                        currentPageName = "lowCount";
+                        delay(150);
+                        sendToNextion("lowPill.txt=\"CANNOT DISPENSE!\\r" + String(meds[m].name) +
+                                    ": need " + String(pillsNeeded) + " have " + String(meds[m].count) +
+                                    "\\rRefill and try again.\"");
+                        buzzerBeep(3, 200, 100);
+                        playTrack(TRACK_LOW_COUNT);
+                        return;
+                    }
+                }
+
+                for (int pill = 0; pill < pillsNeeded; pill++) {
+                    String prefix = isBackup[actualMed] ? "Backup: " : "Dispensing ";
+                    sendToNextion("dispStatus.txt=\"" + prefix + String(meds[actualMed].name) +
+                                " (" + String(pill + 1) + "/" + String(pillsNeeded) + ")\"");
+                    sendToNextion("dispStatus.pco=65535");
+                    udpLine = "";
+                    MedDispenseResult r = dispenseOneMed(si, actualMed, 1);
+                    results[si][actualMed] = r;
+                    udpLine = "";
+                    { int pi = pillDispCount[si][actualMed]++; if (pi < 12) { pillTimes[si][actualMed][pi] = r.timeMs; pillCorrect[si][actualMed][pi] = r.correct; } }
+                    if (!r.correct) {
+                        anyWrong = true;
+                        wrongExp += (wrongExp == "" ? "" : "\\r") + String(r.expectedMed);
+                        wrongAct += (wrongAct == "" ? "" : "\\r") + String(r.actualMed);
+                        flashWrongPillWarning();
+                    } else {
+                        meds[actualMed].count--;
+                        saveMed(actualMed);
+                    }
+                    dispensedCount[actualMed]++;
+                    if (pill < pillsNeeded - 1) {
+                        udpLine = "";
+                        int _p; while ((_p = udpIn.parsePacket()) > 0) udpIn.read(udpBuf, sizeof(udpBuf)-1);
+                        delay(200);
+                    }
+                    sendToNextion("dispMed.txt=\"" + buildProgressText(totalDoses, dispensedCount, backupLabel) + "\"");
+                    if (millis() - lastFirebaseKeepAlive > 30000) {
+                        lastFirebaseKeepAlive = millis();
+                        if (Firebase.ready()) Firebase.RTDB.setString(&fbdo, "/keepalive", String(millis()));
+                    }
+                }
+            }
+        }
+    }
+
+    unsigned long totalTime = millis() - scheduleStart;
+
+
+    for (int m = 0; m < MAX_MEDS; m++)
+        if (totalDoses[m] > 0) dispensedCount[m] = totalDoses[m];
+    sendToNextion("dispMed.txt=\"" + buildProgressText(totalDoses, dispensedCount, backupLabel) + "\"");
+
+    
+    
+    unsigned long fbStart = millis();
+
+    if (Firebase.ready()) {
+        logMedicationDispensed(results, totalTime, dispenseType, byVoice, voiceInferMs, anyWrong, lastVoiceConfidence);
+    } else {
+        unsigned long wait = millis();
+        while (!Firebase.ready() && millis() - wait < 5000) { yield(); delay(100); }
+        if (Firebase.ready()) logMedicationDispensed(results, totalTime, dispenseType, byVoice, voiceInferMs, anyWrong, lastVoiceConfidence);
+    }
+    lastDispenseByVoice = false;
+    playTrackAndWait(TRACK_DONE_DISPENSING, TRACK_DONE_DURATION_MS);
+
+    if (anyWrong) {
+    showWrongPillPage(wrongExp, wrongAct); 
+    } else {
+        bool low = checkLowPillCounts();
+        if (!low) { sendToNextion("page mainMenu"); currentPageName = "mainMenu"; }
+    }
+}
+
+
+String formatDuration(unsigned long ms) {
+    unsigned long s = ms / 1000, msp = ms % 1000;
+    return String(s) + "." + (msp < 100 ? "0" : "") + (msp < 10 ? "0" : "") + String(msp) + "s";
+}
+
+String buildDispenseMethodString(bool byVoice, unsigned long voiceInferMs, unsigned long rawInferMs, float confidence) {
+    if (!byVoice) return "Button";
+    return String("Voice | Word: dispense | Conf: ") + String(confidence, 2) +
+           " | Inference: " + String(rawInferMs) + "ms" +
+           " | ToDispense: " + String(voiceInferMs) + "ms";
+}
+
+void logNotification(int si) {
+    if (!Firebase.ready()) return;
+    if (!getLocalTime(&timeinfo)) return;
+    char date[11]; snprintf(date, sizeof(date), "%04d-%02d-%02d",
+        timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday);
+    char hour[3]; snprintf(hour, sizeof(hour), "%02d", timeinfo.tm_hour);
+    String path = String("/") + date + "/" + hour + "/log_" + String(millis());
+    int h12 = timeinfo.tm_hour; String ap = "AM";
+    if (h12 == 0) h12 = 12; else if (h12 >= 12) { ap = "PM"; if (h12 > 12) h12 -= 12; }
+    char nt[12]; snprintf(nt, sizeof(nt), "%02d:%02d:%02d %s",
+        h12, timeinfo.tm_min, timeinfo.tm_sec, ap.c_str());
+    int sch12 = timeinfo.tm_hour; String scAp = "AM";
+    if (sch12 == 0) sch12 = 12; else if (sch12 >= 12) { scAp = "PM"; if (sch12 > 12) sch12 -= 12; }
+    char scheduledTimeStr[10];
+    snprintf(scheduledTimeStr, sizeof(scheduledTimeStr), "%02d:%02d %s",
+             sch12, timeinfo.tm_min, scAp.c_str());
+    unsigned long notifLatencyMs = scheduledMinuteStartMs > 0
+                                   ? (millis() - scheduledMinuteStartMs) : 0;
+    FirebaseJson json;
+    json.set("scheduleName",          slots[si].name);
+    json.set("DT",                    nt);
+    json.set("scheduledTime",         scheduledTimeStr);
+    json.set("notificationLatencyMs", (int)notifLatencyMs);
+    json.set("R",                     "Notified - Not yet dispensed");
+    json.set("status",                "notified");
+    Firebase.RTDB.setJSON(&fbdo, path.c_str(), &json);
+}
+
+void logMedicationNotTaken(int si) {
+    if (!Firebase.ready()) return;
+    if (!getLocalTime(&timeinfo)) return;
+    char date[11]; snprintf(date, sizeof(date), "%04d-%02d-%02d",
+        timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday);
+    char hour[3]; snprintf(hour, sizeof(hour), "%02d", timeinfo.tm_hour);
+    String path = String("/") + date + "/" + hour + "/log_" + String(millis());
+
+    int h12 = timeinfo.tm_hour; String ap = "AM";
+    if (h12 == 0) h12 = 12; else if (h12 >= 12) { ap = "PM"; if (h12 > 12) h12 -= 12; }
+    char dt[12]; snprintf(dt, sizeof(dt), "%02d:%02d:%02d %s",
+        h12, timeinfo.tm_min, timeinfo.tm_sec, ap.c_str());
+
+    
+    int sch12 = timeinfo.tm_hour; String scAp = "AM";
+    if (sch12 == 0) sch12 = 12; else if (sch12 >= 12) { scAp = "PM"; if (sch12 > 12) sch12 -= 12; }
+    char scheduledTimeStr[10];
+    snprintf(scheduledTimeStr, sizeof(scheduledTimeStr), "%02d:%02d %s",
+             sch12, timeinfo.tm_min, scAp.c_str());
+
+    FirebaseJson json;
+    json.set("scheduleName",   slots[si].name);
+    json.set("DT",             dt);
+    json.set("scheduledTime",  scheduledTimeStr);
+    json.set("R",              "FAILED - Not taken");
+    json.set("status",         "not_taken");
+    json.set("dispenseType",   "SCHEDULED");
+    json.set("dispenseMethod", "None - Not taken");
+    json.set("totalScheduleTime", "—");
+
+    
+    FirebaseJson mt;
+    for (int m = 0; m < MAX_MEDS; m++) {
+        if (slots[si].doses[m] > 0) {
+            FirebaseJson entry;
+            entry.set("expected", String(meds[m].name));
+            entry.set("actual",   "—");
+            entry.set("result",   "not_taken");
+            entry.set("time",     "—");
+            entry.set("doses",    slots[si].doses[m]);
+            mt.set(String(meds[m].name), entry);
+        }
+    }
+    json.set("medDispenseTimes", mt);
+    Firebase.RTDB.setJSON(&fbdo, path.c_str(), &json);
+}
+
+
+void logMedicationDispensed(MedDispenseResult results[][MAX_MEDS],
+                             unsigned long total,
+                             String dtype,
+                             bool byVoice,
+                             unsigned long voiceInferMs,
+                             bool anyWrong,
+                             float voiceConfidence) {
+    if (!Firebase.ready()) {
+
+    }
+    if (!getLocalTime(&timeinfo)) return;
+
+    auto doLog = [&](int si, String label) {
+        char date[11]; snprintf(date, sizeof(date), "%04d-%02d-%02d",
+            timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday);
+        char hour[3]; snprintf(hour, sizeof(hour), "%02d", timeinfo.tm_hour);
+        String path = String("/") + date + "/" + hour + "/log_" + String(millis());
+
+        int h12 = timeinfo.tm_hour; String ap = "AM";
+        if (h12 == 0) h12 = 12; else if (h12 >= 12) { ap = "PM"; if (h12 > 12) h12 -= 12; }
+        char dt[12]; snprintf(dt, sizeof(dt), "%02d:%02d:%02d %s",
+            h12, timeinfo.tm_min, timeinfo.tm_sec, ap.c_str());
+
+        unsigned long alertLatencyMs = (scheduledMinuteStartMs > 0 && alertPageShownMs >= scheduledMinuteStartMs)
+        ? (alertPageShownMs - scheduledMinuteStartMs) : 0;
+
+        FirebaseJson json;
+        json.set("scheduleName",      label);
+        json.set("DT",                dt);
+        json.set("alertLatencyMs", (int)alertLatencyMs);
+        json.set("R",                 anyWrong ? "Warn - Wrong Pill Detected" : "Pass - Dispensed");
+        json.set("status",          "dispensed");
+        json.set("dispenseType",    dtype);
+        json.set("dispenseMethod",  buildDispenseMethodString(byVoice, voiceInferMs, voiceInferMsGlobal, voiceConfidence));
+        json.set("totalScheduleTime", formatDuration(total));
+
+        FirebaseJson mt;
+        for (int m = 0; m < MAX_MEDS; m++) {
+            if (results[si][m].used) {
+                FirebaseJson entry;
+                entry.set("expected", String(results[si][m].expectedMed));
+                entry.set("actual",   String(results[si][m].actualMed));
+                entry.set("time",     formatDuration(results[si][m].timeMs));
+                entry.set("result",   results[si][m].correct ? "correct" : "wrong");
+
+                int doseCount = 1;
+                if (dtype == "QUICK" && si == 0 && m == quickDispenseMedIndex)
+                    doseCount = quickDispenseAmount;
+                else
+                    doseCount = pillDispCount[si][m];
+                if (doseCount <= 0) doseCount = 1;
+
+                String keyName = String(results[si][m].expectedMed);
+                if (gIsBackup[m]) {
+                    keyName = "Backup:" + keyName;
+                    entry.set("isBackup",    true);
+                    entry.set("originalMed", gOriginalMed[m]);
+                    entry.set("reason",      gBackupReason[m]);
+                }
+
+                if (doseCount <= 1) {
+                    mt.set(keyName, entry);
+                } else {
+                    for (int p = 0; p < doseCount; p++) {
+                        FirebaseJson pillEntry;
+                        pillEntry.set("expected",   String(results[si][m].expectedMed));
+                        pillEntry.set("actual",     String(results[si][m].actualMed));
+                        pillEntry.set("time",       formatDuration(pillTimes[si][m][p]));
+                        pillEntry.set("result",     pillCorrect[si][m][p] ? "correct" : "wrong");
+                        pillEntry.set("pill",       p + 1);
+                        pillEntry.set("totalPills", doseCount);
+                        if (gIsBackup[m]) {
+                            pillEntry.set("isBackup",    true);
+                            pillEntry.set("originalMed", gOriginalMed[m]);
+                            pillEntry.set("reason",      gBackupReason[m]);
+                        }
+                        mt.set(keyName + "_pill" + String(p + 1), pillEntry);
+                    }
+                }
+            }
+        }
+        json.set("medDispenseTimes", mt);
+        Firebase.RTDB.setJSON(&fbdo, path.c_str(), &json);
+        yield();   
+
+    };
+
+    if (dtype == "QUICK") {
+        doLog(0, "QuickDispense:" + String(meds[quickDispenseMedIndex].name));
+        } else if (dtype == "MISSED") {
+            doLog(missedScheduleSlot, "Missed:" + String(slots[missedScheduleSlot].name));
+            slots[missedScheduleSlot].dismissed          = true;
+            slots[missedScheduleSlot].alertTriggeredTime = 0;
+            
+            
+            calculateNextAlert(missedScheduleSlot);
+
+        } else {
+        for (int i = 0; i < activeAlertCount; i++) {
+            int si = activeAlertSlots[i];
+            doLog(si, slots[si].name);
+            slots[si].dismissed          = true;
+            slots[si].alertTriggeredTime = 0;
+            calculateNextAlert(si);
+        }
+        activeAlertCount = 0;
+    }
+}
+
+void fetchLogsFromFirebase() {
+    if (!getLocalTime(&timeinfo)) return;
+    char date[11];
+    snprintf(date, sizeof(date), "%04d-%02d-%02d",
+        timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday);
+
+    sendToNextion("log1.txt=\"Scan the QR or visit:\"");
+    sendToNextion("log2.txt=\"dispenser-log-33bf0.web.app\"");
+    sendToNextion("log3.txt=\"Today: " + String(date) + "\"");
+
+    
+    sendToNextion("log4.txt=\"Latest Log: Fetching...\"");
+    sendToNextion("log5.txt=\"Please wait...\"");
+
+    if (!Firebase.ready()) {
+        sendToNextion("log4.txt=\"Latest Log: (offline)\"");
+        sendToNextion("log5.txt=\"No connection\"");
+        return;
+    }
+
+    
+    String path = String("/") + date;
+    if (Firebase.RTDB.getJSON(&fbdo, path.c_str())) {
+        FirebaseJson &json   = fbdo.jsonObject();
+        FirebaseJsonData result;
+
+        String latestTime   = "";
+        String latestSched  = "";
+        String latestStatus = "";
+
+        
+        size_t hourCount = json.iteratorBegin();
+        for (size_t h = 0; h < hourCount; h++) {
+            String hourKey, hourVal;
+            int    type;
+            json.iteratorGet(h, type, hourKey, hourVal);
+
+            FirebaseJson hourJson;
+            hourJson.setJsonData(hourVal);
+            size_t entryCount = hourJson.iteratorBegin();
+            for (size_t e = 0; e < entryCount; e++) {
+                String entryKey, entryVal;
+                hourJson.iteratorGet(e, type, entryKey, entryVal);
+
+                FirebaseJson entryJson;
+                entryJson.setJsonData(entryVal);
+
+                FirebaseJsonData dtData, schedData, statusData;
+                entryJson.get(dtData,     "DT");
+                entryJson.get(schedData,  "scheduleName");
+                entryJson.get(statusData, "status");
+
+                if (dtData.success) {
+                    
+                    
+                    if (dtData.stringValue > latestTime) {
+                        latestTime   = dtData.stringValue;
+                        latestSched  = schedData.success  ? schedData.stringValue  : "—";
+                        latestStatus = statusData.success ? statusData.stringValue : "—";
+                    }
+                }
+            }
+            hourJson.iteratorEnd();
+        }
+        json.iteratorEnd();
+
+        if (latestTime == "") {
+            sendToNextion("log4.txt=\"Latest Log: No entries today\"");
+            sendToNextion("log4.txt=\"No dispense as of now\"");
+        } else {
+            
+            String statusLabel = latestStatus;
+            if      (statusLabel == "dispensed") statusLabel = "Dispensed";
+            else if (statusLabel == "not_taken") statusLabel = "Not Taken";
+            else if (statusLabel == "notified")  statusLabel = "Notified";
+
+            sendToNextion("log4.txt=\"Latest: " + latestSched + "\"");
+            sendToNextion("log5.txt=\"" + latestTime + "  |  " + statusLabel + "\"");
+        }
+    } else {
+        sendToNextion("log4.txt=\"No dispense as of now\"");
+        sendToNextion("log5.txt=\"\"");
+    }
+}
+
+
+void checkPreSchedulePillCount() {
+    if (!getLocalTime(&timeinfo)) return;
+
+    int nowH   = timeinfo.tm_hour;
+    int nowM   = timeinfo.tm_min;
+    int nowMin = nowH * 60 + nowM;
+    int nowD   = timeinfo.tm_wday;
+
+    for (int i = 0; i < MAX_SLOTS; i++) {
+
+        
+        if (!slots[i].enabled)  continue;
+        if (slots[i].alerted)   continue;  
+        if (slots[i].dismissed) continue;  
+
+        
+        if (millis() < snoozeUntil[i]) continue;
+
+        
+        if (slots[i].nextAlertDay != nowD) continue;
+
+        
+        int alertMin = slots[i].nextAlertHour24 * 60 + slots[i].nextAlertMinute;
+        int minsLeft = alertMin - nowMin;
+
+        
+        if (minsLeft < -60) minsLeft += 1440;
+
+        
+        bool is20 = (minsLeft == 20);
+        bool is10 = (minsLeft == 10);
+        if (!is20 && !is10) continue;
+
+        
+        if (is20 && preCheckWarned20[i]) continue;
+        if (is10 && preCheckWarned10[i]) continue;
+
+        
+        if (preCheckDismissed[i]) continue;
+
+        
+        bool hasDoses = false;
+        for (int m = 0; m < MAX_MEDS; m++) {
+            if (slots[i].doses[m] > 0) { hasDoses = true; break; }
+        }
+        if (!hasDoses) {
+
+            if (is20) preCheckWarned20[i] = true;
+            if (is10) preCheckWarned10[i] = true;
+            continue;
+        }
+
+        
+        String missingList = "";   
+        String lowList     = "";   
+        bool   hasMissing  = false;
+        bool   hasLow      = false;
+
+        for (int m = 0; m < MAX_MEDS; m++) {
+            int needed = slots[i].doses[m];
+            if (needed <= 0) continue;
+
+            
+            if (strcmp(meds[m].name, "Empty") == 0) {
+                if (missingList.length() > 0) missingList += ", ";
+                missingList += "Slot" + String(m + 1) + "(Empty)";
+                hasMissing = true;
+                continue;
+            }
+
+            int stock = meds[m].count;
+
+            
+            if (stock == 0) {
+                if (missingList.length() > 0) missingList += ", ";
+                missingList += String(meds[m].name) + "(none)";
+                hasMissing = true;
+            }
+            
+            else if (stock < needed) {
+                if (missingList.length() > 0) missingList += ", ";
+                missingList += String(meds[m].name) +
+                               "(need " + String(needed) +
+                               " have " + String(stock) + ")";
+                hasMissing = true;
+            }
+            
+            else {
+                int afterDispense = stock - needed;
+                int thr = (meds[m].threshold > 0) ? meds[m].threshold : 3;
+                if (afterDispense <= thr) {
+                    if (lowList.length() > 0) lowList += ", ";
+                    lowList += String(meds[m].name) +
+                               "(" + String(afterDispense) + " left)";
+                    hasLow = true;
+                }
+            }
+        }
+
+        
+        if (is20) preCheckWarned20[i] = true;
+        if (is10) preCheckWarned10[i] = true;
+
+        
+        
+        bool canShowUI = (currentPageName == "mainMenu");
+
+        String schedName = String(slots[i].name);
+        String timeLabel = String(minsLeft) + " min";
+
+        if (hasMissing) {
+            
+            String line1 = "UPCOMING: " + schedName + " in " + timeLabel;
+            String line2 = "NOT ENOUGH STOCK: " + missingList;
+            String line3 = "Refill before schedule fires!";
+            if (hasLow) line3 = "Also low after: " + lowList + "\\r" + line3;
+
+
+            if (canShowUI) {
+                inPreCheckWarning    = true;
+                preCheckWarnSlot     = i;
+                preCheckWarnMinsLeft = minsLeft;
+
+                sendToNextion("page lowCount");
+                currentPageName = "lowCount";
+                delay(150);
+                
+                sendToNextion("lowPill.txt=\"" + line1 + "\\r" + line2 + "\\r" + line3 + "\"");
+            }
+
+            logPreCheckWarning(i, minsLeft, "CRITICAL: " + missingList);
+            buzzerBeep(3, 200, 100);
+            playTrack(TRACK_LOW_COUNT);
+
+        } else if (hasLow) {
+            
+            String line1 = "UPCOMING: " + schedName + " in " + timeLabel;
+            String line2 = "Low after dispense: " + lowList;
+            String line3 = "Consider refilling before schedule fires.";
+
+
+            if (canShowUI) {
+                inPreCheckWarning    = true;
+                preCheckWarnSlot     = i;
+                preCheckWarnMinsLeft = minsLeft;
+
+                sendToNextion("page lowCount");
+                currentPageName = "lowCount";
+                delay(150);
+                sendToNextion("lowPill.txt=\"" + line1 + "\\r" + line2 + "\\r" + line3 + "\"");
+            }
+
+            logPreCheckWarning(i, minsLeft, "LOW_AFTER: " + lowList);
+            buzzerBeep(1, 300);
+
+        } else {
+            
+
+        }
+
+        
+        
+        if (hasMissing || hasLow) break;
+    }
+}
+
+
+void logPreCheckWarning(int si, int minsLeft, String detail) {
+    if (!Firebase.ready()) return;
+    if (!getLocalTime(&timeinfo)) return;
+    char date[11];
+    snprintf(date, sizeof(date), "%04d-%02d-%02d",
+        timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday);
+    char hour[3];
+    snprintf(hour, sizeof(hour), "%02d", timeinfo.tm_hour);
+    
+    String path = String("/") + date + "/" + hour +
+                  "/precheck_" + String(si) + "_" + String(millis());
+    FirebaseJson json;
+    json.set("scheduleName", slots[si].name);
+    json.set("minsUntil",    minsLeft);
+    json.set("detail",       detail);
+    json.set("status",       "pre_check_warning");
+    Firebase.RTDB.setJSON(&fbdo, path.c_str(), &json);
+
+}
+
+
+bool checkLowPillCounts() {
+    bool foundLow = false;
+    String lowMeds = "";
+    int medCount = 0;
+    for (int i = 0; i < MAX_MEDS; i++) {
+        if (strcmp(meds[i].name, "Empty") != 0 && meds[i].count <= 3) {
+            foundLow = true;
+            if (medCount > 0 && medCount % 2 == 0) lowMeds += "\\r";
+            else if (medCount > 0 && medCount % 2 != 0) lowMeds += ", ";
+            lowMeds += String(meds[i].name) + " (" + String(meds[i].count) + ")";
+            medCount++;
+        }
+    }
+    if (foundLow) {
+        currentPageName = "lowCount";
+        sendToNextion("page lowCount");
+        sendToNextion("lowPill.txt=\"" + lowMeds + "\"");
+        buzzerBeep(1, 300);
+        
+        lastAlertMillis = 0;  
+        return true;
+    }
+    return false;
+}
+
+void handlePasswordCommand(String digits) {
+    if (digits == String(STORAGE_PASSWORD)) {
+
+        rfidAuthPending = false;
+        sendToNextion("page " + rfidReturnPage);
+        currentPageName = rfidReturnPage;    
+        rfidReturnPage  = "";
+        passwordBuffer  = "";
+        delay(150);
+        if (currentPageName == "storageRefill" && currentMed >= 0 && currentMed < MAX_MEDS) {
+            sendToNextion("medNameInput.txt=\"" + String(meds[currentMed].name) + "\"");
+            sendToNextion("medCountInput.val=" + String(meds[currentMed].count));
+        }
+    } else {
+
+        sendToNextion("authStatus.txt=\"Wrong password\"");
+        passwordBuffer = "";
+    }
+}
+
+
+void setup() {
+
+    
+    Serial.begin(115200);
+    delay(2000);
+    
+    esp_reset_reason_t rreason = esp_reset_reason();
+
+
+    if (Firebase.ready()) {
+        esp_reset_reason_t r = esp_reset_reason();
+        if (r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || 
+            r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) {
+            Firebase.RTDB.setString(&fbdo, "/device/lastCrash", 
+                "Reset reason: " + String((int)r) + " at boot " + String(millis()));
+        }
+    }
+    
+
+    
+    
+    
+    
+    
+
+
+    
+    Serial1.begin(9600,   SERIAL_8N1, NEXTION_RX,   NEXTION_TX);
+    delay(50);
+    
+    Serial2.begin(115200, SERIAL_8N1, DISPENSER_RX, DISPENSER_TX);
+
+    pinMode(BUZZER_PIN, OUTPUT);
+    digitalWrite(BUZZER_PIN, LOW);
+    
+    
+    delay(500);
+    
+    
+    initRFID();
+    initDFPlayer();
+    
+
+    delay(1000);
+
+    prefs.begin("medScheduler", false);
+    loadAllSlots();
+    loadAllMeds();
+
+    connectWiFi();
+
+    if (WiFi.status() == WL_CONNECTED) {
+        config.api_key        = API_KEY;
+        auth.user.email       = USER_EMAIL;
+        auth.user.password    = USER_PASSWORD;
+        config.database_url   = DATABASE_URL;
+        Firebase.reconnectNetwork(true);
+        fbdo.setBSSLBufferSize(4096, 1024);
+        fbdo.setResponseSize(2048);
+        Firebase.begin(&config, &auth);
+        Firebase.setDoubleDigits(5);
+        config.timeout.serverResponse = 15 * 1000;  
+        configTime(gmtOffset_sec, daylightOffset_sec, ntpServer);
+        int t = 0;
+        while (!getLocalTime(&timeinfo) && t < 20) { yield(); delay(1000); t++; }
+
+    }
+
+    
+    if (WiFi.status() == WL_CONNECTED) initUDP();
+
+    
+    
+    
+
+    if (WiFi.status() == WL_CONNECTED) {
+        unsigned long fbWaitStart = millis();
+        while (!Firebase.ready() && millis() - fbWaitStart < 6000) {
+            delay(200); yield();
+        }
+        if (Firebase.ready()) {
+            String ip = WiFi.localIP().toString();
+            Firebase.RTDB.setString(&fbdo, "/device/ip",  ip);
+            Firebase.RTDB.setString(&fbdo, "/device/mac", WiFi.macAddress());
+            Firebase.RTDB.setString(&fbdo, "/device/ssid", String(ssid));
+
+        } else {
+
+        }
+    }
+
+
+    unsigned long startWait = millis(), lastPing = 0;
+    while (!dispenserReady && millis() - startWait < 15000) {
+        yield();
+        handleDispenserInput();
+        if (millis() - lastPing >= 2000) {
+            sendToDispenser("PING");
+            lastPing = millis();
+        }
+        delay(50);
+        
+    }
+
+
+    calculateAllNextAlerts();
+    sendToNextion("page mainMenu");
+    currentPageName = "mainMenu";
+    delay(200);             
+    updateNextionClock();
+
+    
+    
+    
+    
+    #if SCREEN_DIM_SEC > 0
+    {
+        String dimCmd = "thsp=" + String(SCREEN_DIM_SEC);
+        sendToNextion(dimCmd);
+        sendToNextion("thup=1");   
+        sendToNextion("ussp=0");   
+
+    }
+    #else
+    sendToNextion("thsp=0");   
+
+    #endif
+
+
+}
+
+
+void loop() {
+    unsigned long now = millis();
+
+    static unsigned long lastFirebaseKeepAlive = 0;
+    if (Firebase.ready() && millis() - lastFirebaseKeepAlive > 45000) {
+        lastFirebaseKeepAlive = millis();
+        Firebase.RTDB.setString(&fbdo, "/keepalive", String(millis()));
+        
+        Firebase.RTDB.setString(&fbdo, "/device/ip", WiFi.localIP().toString());
+
+    }
+
+    static unsigned long lastDispenserPing = 0;
+    if (!dispenserReady && now - lastDispenserPing >= 10000) {
+        lastDispenserPing = now;
+        sendToDispenser("PING");
+    }
+
+    if (now - lastClockUpdate >= 1000) {
+        lastClockUpdate = now;
+        if (getLocalTime(&timeinfo)) {
+            if (currentPageName == "mainMenu") updateNextionClock();
+            static int lastMin = -1;
+            if (timeinfo.tm_min != lastMin) {
+                lastMin = timeinfo.tm_min;
+                scheduledMinuteStartMs = millis();
+                checkForAlerts();
+                checkPreSchedulePillCount();   
+            }
+        }
+    }
+
+    if (currentPageName == "alert" || currentPageName == "lowCount") {
+        if (now - lastAlertMillis > ALERT_INTERVAL) {
+            lastAlertMillis = now;
+            
+            if (currentPageName == "alert") 
+            buzzerBeep(1, 200);
+            playTrack(currentPageName == "alert" ? TRACK_ALERT : TRACK_LOW_COUNT);
+            
+        }
+    }
+    
+
+    checkReAlerts();
+    handleNextionInput();
+    handleDispenserInput();
+    handleRFIDCheck();
+    handleUDPInput();   
+    delay(10);
+}
+
+
+void calculateNextAlert(int si) {
+    if (!slots[si].enabled || !getLocalTime(&timeinfo)) return;
+    int ch = timeinfo.tm_hour, cm = timeinfo.tm_min, cd = timeinfo.tm_wday;
+    int sh = slots[si].hour;
+    if (slots[si].ampm == 1 && sh != 12) sh += 12;
+    else if (slots[si].ampm == 0 && sh == 12) sh = 0;
+    int sm = slots[si].minute, iv = slots[si].interval;
+    int nh = sh, nm = sm, nd = cd;
+    int cmin = ch * 60 + cm, smin = sh * 60 + sm;
+    if (iv > 0) {
+        int ivm = iv * 60;
+        if (cmin < smin) { nh = sh; nm = sm; }
+        else {
+            int nxt = smin + ((((cmin - smin) / ivm) + 1) * ivm);
+            if (nxt >= 1440) { nd = (cd + 1) % 7; nxt %= 1440; }
+            nh = nxt / 60; nm = nxt % 60;
+        }
+    } else {
+        if (cmin < smin) { nh = sh; nm = sm; }
+        else { nd = (cd + 1) % 7; nh = sh; nm = sm; }
+    }
+    String days = String(slots[si].days);
+    int di = (nd == 0) ? 6 : nd - 1;
+    if (days[di] != '1') {
+        int dc = 0;
+        while (days[di] != '1' && dc < 7) { nd = (nd + 1) % 7; di = (nd == 0) ? 6 : nd - 1; dc++; }
+        nh = sh; nm = sm;
+    }
+    slots[si].nextAlertHour24 = nh;
+    slots[si].nextAlertMinute = nm;
+    slots[si].nextAlertDay    = nd;
+    slots[si].alerted         = false;
+
+    
+    preCheckWarned20[si]  = false;
+    preCheckWarned10[si]  = false;
+    preCheckDismissed[si] = false;
+}
+
+void calculateAllNextAlerts() {
+    for (int i = 0; i < MAX_SLOTS; i++)
+        if (slots[i].enabled) calculateNextAlert(i);
+}
+
+void checkForAlerts() {
+    if (!getLocalTime(&timeinfo)) return;
+    int ch = timeinfo.tm_hour, cm = timeinfo.tm_min, cd = timeinfo.tm_wday;
+    activeAlertCount = 0;
+    for (int i = 0; i < MAX_SLOTS; i++) {
+        if (!slots[i].enabled || slots[i].dismissed) continue;
+        if (millis() < snoozeUntil[i]) continue;
+        if (slots[i].alerted) continue;
+        int nd = slots[i].nextAlertDay;
+        if (nd != cd) continue;
+        if (slots[i].nextAlertHour24 != ch || slots[i].nextAlertMinute != cm) continue;
+        slots[i].alerted            = true;
+        slots[i].alertTriggeredTime = millis();
+        slots[i].reAlertCount       = 0;
+        slots[i].dismissed          = false;
+        activeAlertSlots[activeAlertCount++] = i;
+        logNotification(i);
+    }
+    if (activeAlertCount > 0) triggerMultipleAlerts();
+}
+
+void triggerMultipleAlerts() {
+    sendToNextion("sleep=0");   
+    delay(50);
+    sendToNextion("page alert");
+    currentPageName = "alert";
+    String title = "", meds_list = "";
+    int medCount = 0;
+    for (int i = 0; i < activeAlertCount; i++) {
+        int si = activeAlertSlots[i];
+        if (i > 0) title += " + ";
+        title += String(slots[si].name);
+        for (int m = 0; m < MAX_MEDS; m++) {
+            if (slots[si].doses[m] > 0) {
+                if (medCount > 0 && medCount % 2 == 0) meds_list += "\\r";
+                else if (meds_list.length() > 0 && medCount % 2 != 0) meds_list += ", ";
+
+                
+                int neededMg   = getMgValue(meds[m].name);
+                int neededPills = slots[si].doses[m];
+                int requiredMg  = neededMg * neededPills;
+                int backupCount = 0;
+                int backupIdx   = -1;
+                int totalBackup = 0;
+
+                if (neededMg > 0 && meds[m].count < neededPills) {
+                    backupIdx = findBackupMed(m, requiredMg, backupCount);
+                    if (backupIdx >= 0 && meds[backupIdx].count >= backupCount) {
+                        totalBackup = backupCount;  
+                    } else {
+                        
+                        backupIdx = findBackupMed(m, neededMg, backupCount);
+                        totalBackup = backupCount * neededPills;
+                        if (!(backupIdx >= 0 && meds[backupIdx].count >= totalBackup))
+                            backupIdx = -1;
+                    }
+                }
+                bool hasBackup = (backupIdx >= 0);
+
+                if (meds[m].count < neededPills && hasBackup) {
+                    meds_list += "Backup:" + String(meds[backupIdx].name) + " x" + String(totalBackup);
+                } else {
+                    meds_list += String(meds[m].name) + " x" + String(slots[si].doses[m]);
+                }
+                medCount++;
+            }
+        }
+        calculateNextAlert(si);
+    }
+    sendToNextion("alertTitle.txt=\"" + title + "\"");
+    sendToNextion("alertMeds.txt=\"" + (meds_list.length() > 0 ? meds_list : "No medications") + "\"");
+    lastAlertMillis  = millis();
+    alertPageShownMs = millis();
+    { int _p; while ((_p = udpIn.parsePacket()) > 0) udpIn.read(udpBuf, sizeof(udpBuf) - 1); }
+    udpLine = "";
+}
+
+void checkReAlerts() {
+    unsigned long now = millis();
+    for (int i = 0; i < MAX_SLOTS; i++) {
+        if (!slots[i].enabled || slots[i].dismissed || slots[i].alertTriggeredTime == 0) continue;
+        unsigned long el = now - slots[i].alertTriggeredTime;
+        if (el >= 60000  && el < 61000  && slots[i].reAlertCount == 0) {
+            slots[i].reAlertCount = 1;
+            if (currentPageName == "mainMenu") { activeAlertCount = 1; activeAlertSlots[0] = i; triggerMultipleAlerts(); }
+        }
+        if (el >= 120000 && el < 121000 && slots[i].reAlertCount == 1) {
+            slots[i].reAlertCount = 2;
+            if (currentPageName == "mainMenu") { activeAlertCount = 1; activeAlertSlots[0] = i; triggerMultipleAlerts(); }
+        }
+        if (el >= 130000 && el < 131000 && slots[i].reAlertCount < 10) {
+            slots[i].reAlertCount = 10;
+            logMedicationNotTaken(i);
+            calculateNextAlert(i);
+            slots[i].alertTriggeredTime = 0;
+            slots[i].dismissed = true;
+        }
+    }
+}
+
+String getNextAlertDisplay(int si) {
+    if (!slots[si].enabled) return "Disabled";
+    int h = slots[si].nextAlertHour24, m = slots[si].nextAlertMinute;
+    int h12 = h; String ap = "AM";
+    if (h12 == 0) h12 = 12; else if (h12 >= 12) { ap = "PM"; if (h12 > 12) h12 -= 12; }
+    String r = "Next: " + String(h12) + ":"; if (m < 10) r += "0"; r += String(m) + ap;
+    return r;
+}
+void handleNextionInput() {
+  while (Serial1.available() > 0) {
+    char c = Serial1.read();
+    
+    
+    if (c == 0xFF) {
+      delay(5);  
+      if (Serial1.available() >= 2) {
+        if (Serial1.read() == 0xFF && Serial1.read() == 0xFF) {
+          
+          if (nextionBuffer.length() > 0) {
+
+            parseCommand(nextionBuffer);
+          }
+          nextionBuffer = "";  
+        }
+      }
+    } 
+    
+    else if (c >= 32 && c <= 126) {
+      nextionBuffer += c;
+    }
+    
+  }
+}
+
+
+void parseCommand(String cmd) {
+    cmd.trim();
+
+    
+    if (cmd.startsWith("PAGE|")) {
+        String newPage = cmd.substring(5);
+        prevPageName    = currentPageName;
+        currentPageName = newPage;
+
+        if (newPage == "mainMenu")       { updateNextionClock(); return; }
+        if (newPage == "storage")        { refreshStorageDisplay(); return; }
+        if (newPage == "setSchedule")    { refreshSetScheduleButtons(); return; }
+        if (newPage == "history")        { fetchLogsFromFirebase(); return; }
+        if (newPage.startsWith("viewSchedule")) { refreshViewSchedulePage(newPage); return; }
+        if (newPage.startsWith("missSchedule")) { refreshMissedSchedulePage(newPage); return; }
+        return;
+    }
+
+    
+    if (cmd == "DISPENSE|NOW") {
+        String title = "";
+        for (int i = 0; i < activeAlertCount; i++) {
+            if (i > 0) title += " + ";
+            title += String(slots[activeAlertSlots[i]].name);
+        }
+        bool byVoice = lastDispenseByVoice;
+        
+        
+        if (byVoice) {
+
+        }
+        
+        lastDispenseByVoice = false;
+        runDispenseSequence("SCHEDULED", title, byVoice);
+        return;
+    }
+
+    if (cmd == "DISMISS|ALERT") {
+        for (int i = 0; i < activeAlertCount; i++) {
+            slots[activeAlertSlots[i]].dismissed          = true;
+            slots[activeAlertSlots[i]].alertTriggeredTime = 0;
+            calculateNextAlert(activeAlertSlots[i]);
+        }
+        activeAlertCount = 0;
+        sendToNextion("page mainMenu"); currentPageName = "mainMenu"; return;
+    }
+
+    if (cmd == "SNOOZE|ALERT") {
+        unsigned long snoozeTarget = millis() + SNOOZE_DURATION_MS;
+        for (int i = 0; i < activeAlertCount; i++) {
+            int si = activeAlertSlots[i];
+            snoozeUntil[si]              = snoozeTarget;
+            slots[si].alertTriggeredTime = 0;
+            slots[si].alerted            = false;
+        }
+        activeAlertCount = 0;
+        sendToNextion("page mainMenu"); currentPageName = "mainMenu"; return;
+    }
+
+    if (cmd.startsWith("DISMISS_LOW")) {
+        
+        
+        
+        if (inPreCheckWarning && preCheckWarnSlot >= 0 && preCheckWarnSlot < MAX_SLOTS) {
+            preCheckDismissed[preCheckWarnSlot] = true;
+
+        }
+        inPreCheckWarning    = false;
+        preCheckWarnSlot     = -1;
+        preCheckWarnMinsLeft = 0;
+        sendToNextion("page mainMenu"); currentPageName = "mainMenu"; return;
+    }
+
+    
+    if (cmd.startsWith("PASSWORD|")) {
+        handlePasswordCommand(cmd.substring(9));
+        return;
+    }
+
+   
+    if (cmd == "GOTO|STORAGE_AUTH") {
+        rfidAuthPending = true; rfidReturnPage = "storage";
+        prevPageName = currentPageName;
+        sendToNextion("page rfidAuth"); currentPageName = "rfidAuth"; return;
+    }
+
+    if (cmd == "GOTO|REFILL_AUTH") {
+        rfidAuthPending = true; rfidReturnPage = "storageRefill";
+        prevPageName = currentPageName;
+        sendToNextion("page rfidAuth"); currentPageName = "rfidAuth"; return;
+    }
+
+    
+    if (cmd == "DISMISS|WRONG_PILL") {
+        wrongPillPending  = false;
+        wrongPillExpected = "";
+        wrongPillActual   = "";
+        bool low = checkLowPillCounts();   
+        if (!low) { sendToNextion("page mainMenu"); currentPageName = "mainMenu"; }
+        return;
+    }
+
+    
+    if (cmd == "GOTO|SETTINGS_AUTH") {
+        rfidAuthPending = true; rfidReturnPage = "settings";
+        prevPageName = currentPageName;
+        sendToNextion("page rfidAuth"); currentPageName = "rfidAuth"; return;
+    }
+
+    if (cmd == "GOTO|DELETEALL_AUTH") {
+        rfidAuthPending = true; rfidReturnPage = "deleteALL";
+        prevPageName = currentPageName;
+        sendToNextion("page rfidAuth"); currentPageName = "rfidAuth"; return;
+    }
+
+    if (cmd == "RFID|CANCEL") {
+        rfidAuthPending = false; rfidReturnPage = "";
+        sendToNextion("page " + prevPageName); currentPageName = prevPageName; return;
+    }
+
+    
+    if (cmd == "DELETE|ALL_SCHEDULES" || cmd == "DELETE ALL") {
+        for (int i = 0; i < MAX_SLOTS; i++) {
+            memset(&slots[i], 0, sizeof(Schedule)); slots[i].enabled = false;
+            prefs.remove(("slot" + String(i)).c_str());
+        }
+        clearForm();
+        sendToNextion("page mainMenu"); currentPageName = "mainMenu"; return;
+    }
+
+    if (cmd == "DELETE|ALL_MEDS") {
+        for (int i = 0; i < MAX_MEDS; i++) {
+            strcpy(meds[i].name, "Empty"); meds[i].count = 0; saveMed(i);
+        }
+        sendToNextion("page mainMenu"); currentPageName = "mainMenu"; return;
+    }
+
+    
+    if (cmd.startsWith("SLOT|") && !cmd.startsWith("SLOT|DELETE")) {
+        int slot = cmd.substring(5).toInt();
+        if (slot >= 1 && slot <= MAX_SLOTS) {
+            currentSlot = slot - 1; currentPageName = "setSchedule";
+            if (slots[currentSlot].enabled) loadSlotToForm(currentSlot);
+            else {
+                clearForm();
+                for (int i = 0; i < MAX_MEDS; i++) { tempMeds[i].medIndex = -1; tempMeds[i].amount = 0; }
+            }
+        }
+        return;
+    }
+
+    if (cmd == "CONFIRM|DELETE") {
+        if (currentSlot >= 0 && slots[currentSlot].enabled) {
+            memset(&slots[currentSlot], 0, sizeof(Schedule)); slots[currentSlot].enabled = false;
+            prefs.remove(("slot" + String(currentSlot)).c_str());
+            int vp = (currentSlot / 3) + 1; String tp = "viewSchedule" + String(vp);
+            sendToNextion("page " + tp); currentPageName = tp; delay(100);
+            refreshViewSchedulePage(tp);
+        } else {
+            sendToNextion("page mainMenu"); currentPageName = "mainMenu";
+        }
+        return;
+    }
+
+    if (cmd.startsWith("SCHEDULE|")) {
+    String parts[31]; int pc = 0, st = 9;
+    for (int i = st; i <= (int)cmd.length(); i++) {
+        if (i == (int)cmd.length() || cmd[i] == '|') {
+            parts[pc++] = cmd.substring(st, i); st = i + 1; if (pc >= 31) break;
+        }
+    }
+    if (pc >= 18 && currentSlot >= 0 && currentSlot < MAX_SLOTS) {
+        slots[currentSlot].enabled = true;
+        strncpy(slots[currentSlot].name, parts[17].c_str(), 31);
+        slots[currentSlot].name[31] = '\0';
+        slots[currentSlot].hour     = parts[0].toInt();
+        slots[currentSlot].minute   = parts[1].toInt();
+        parts[2].trim();
+        slots[currentSlot].ampm     = (parts[2] == "1") ? 1 : 0;
+        slots[currentSlot].interval = parts[3].toInt();
+        strncpy(slots[currentSlot].days, parts[4].c_str(), 7);
+        slots[currentSlot].days[7] = '\0';
+        for (int m = 0; m < MAX_MEDS; m++) slots[currentSlot].doses[m] = 0;
+        for (int m = 0; m < MAX_MEDS; m++) {                        
+            String mt = parts[5 + m]; mt.trim();
+            if (mt != "Empty" && mt.length() > 0) {                 
+                int dp = mt.lastIndexOf(" - ");
+                if (dp > 0) {                                        
+                    String mn = normalizeMedName(mt.substring(0, dp));
+                    int am = mt.substring(dp + 3).toInt();
+                    for (int j = 0; j < MAX_MEDS; j++) {            
+                        String storedName = normalizeMedName(String(meds[j].name));
+                        if (storedName == mn) {
+                            slots[currentSlot].doses[j] = am;
+
+                            break;
+                        }
+                    }                                                
+                }                                                    
+            }                                                        
+        }                                                            
+        saveSlot(currentSlot); calculateNextAlert(currentSlot);
+        int vp = (currentSlot / 3) + 1; String tp = "viewSchedule" + String(vp);
+        sendToNextion("page " + tp); currentPageName = tp;
+        refreshViewSchedulePage(tp);
+    }                                                                
+    return;
+    }                                                                    
+
+    
+    if (cmd.startsWith("SELECT_MED|")) {
+        selectedMedSlot = cmd.substring(11).toInt();
+        currentPageName = "medSelect"; refreshMedSelect(); return;
+    }
+
+    if (cmd.startsWith("CHOOSE_MED|")) {
+        selectedMedIndex = cmd.substring(11).toInt() - 1;
+        if (selectedMedIndex >= 0 && selectedMedIndex < MAX_MEDS) {
+            bool disabled = (strcmp(meds[selectedMedIndex].name,"Empty")==0
+                             || meds[selectedMedIndex].count == 0);
+            if (disabled) {
+                sendToNextion("selectedMed.txt=\"No Stock \"");
+                selectedMedIndex = -1;
+                return;
+            }
+            sendToNextion("selectedMed.txt=\"" + String(meds[selectedMedIndex].name) + "\"");
+            int ea = 1;
+            if (selectedMedSlot > 0 && selectedMedSlot <= MAX_MEDS &&
+                tempMeds[selectedMedSlot-1].medIndex >= 0)
+                ea = tempMeds[selectedMedSlot-1].amount;
+            sendToNextion("medAmount.val=" + String(ea));
+        }
+        return;
+    }
+
+    if (cmd.startsWith("CONFIRM_MED|")) {
+        String as = cmd.substring(12); as.trim(); int amt = as.toInt();
+        if (selectedMedSlot >= 1 && selectedMedSlot <= MAX_MEDS &&
+            selectedMedIndex >= 0 && selectedMedIndex < MAX_MEDS) {
+            tempMeds[selectedMedSlot - 1].medIndex = selectedMedIndex;
+            tempMeds[selectedMedSlot - 1].amount   = amt;
+            sendToNextion("med" + String(selectedMedSlot) + ".txt=\"" +
+            String(meds[selectedMedIndex].name) + " - " +
+            String(amt) + "\"");
+        }
+        currentPageName = "setSchedule"; return;
+    }
+
+    if (cmd.startsWith("EDIT_MED|")) {
+        int mi = cmd.substring(9).toInt() - 1;
+        if (mi >= 0 && mi < MAX_MEDS) {
+            currentMed = mi;
+            
+            rfidAuthPending = true;
+            rfidReturnPage  = "storageRefill";   
+            prevPageName    = currentPageName;
+            sendToNextion("page rfidAuth");
+            currentPageName = "rfidAuth";
+        }
+        return;
+    }
+
+        if (cmd.startsWith("SAVE_MED|")) {
+        int p1 = cmd.indexOf('|'), p2 = cmd.indexOf('|', p1 + 1),
+            p3 = cmd.indexOf('|', p2 + 1);
+        if (p1 != -1 && p2 != -1) {
+            String mn = cmd.substring(p1 + 1, p2);
+            String cs = (p3 != -1) ? cmd.substring(p2 + 1, p3) : cmd.substring(p2 + 1);
+            cs.trim();
+            if (currentMed >= 0 && currentMed < MAX_MEDS) {
+                strncpy(meds[currentMed].name, mn.c_str(), 31);
+                meds[currentMed].count = cs.toInt();
+                saveMed(currentMed);
+                sendToNextion("page storage");
+                currentPageName = "storage";
+                delay(150);
+                refreshStorageDisplay();
+            }
+        }
+        return;
+    }
+
+
+    
+    if (cmd == "GOTO|QUICK_DISPENSE") {
+        prevPageName = currentPageName;
+        quickDispenseMedIndex = -1; quickDispenseAmount = 1;
+        sendToNextion("page quickMedSelect"); currentPageName = "quickMedSelect"; delay(100);
+        refreshQuickMedSelect(); return;
+    }
+
+    if (cmd.startsWith("QUICK_CHOOSE|")) {
+        int idx = cmd.substring(13).toInt() - 1;
+        if (idx >= 0 && idx < MAX_MEDS) {
+            bool disabled = (strcmp(meds[idx].name,"Empty")==0 || meds[idx].count==0);
+            if (disabled) {
+                sendToNextion("selectedMed.txt=\"No Stock\"");
+                return;
+            }
+            quickDispenseMedIndex = idx;
+            sendToNextion("selectedMed.txt=\"" + String(meds[idx].name) + "\"");
+            sendToNextion("medAmount.val=" + String(quickDispenseAmount));
+        }
+        return;
+    }
+
+    if (cmd.startsWith("QUICK_OK|")) {
+        String as = cmd.substring(9); as.trim();
+        quickDispenseAmount = as.toInt();
+        if (quickDispenseMedIndex >= 0 && quickDispenseAmount >= 1) {
+            
+            
+            int available = meds[quickDispenseMedIndex].count;
+            if (available < quickDispenseAmount) {
+                
+                sendToNextion("selectedMed.txt=\"Not enough! Have " + 
+                            String(available) + ", need " +
+                            String(quickDispenseAmount) + "\"");
+
+                return;
+            }
+            
+            sendToNextion("page confirmDisp"); currentPageName = "confirmDisp"; delay(100);
+            sendToNextion("confirmLabel.txt=\"Dispense " +
+                        String(meds[quickDispenseMedIndex].name) +
+                        " x" + String(quickDispenseAmount) +
+                        "?\\r(Stock: " + String(available) + ")\"");
+            pendingDispenseType = "QUICK";
+        }
+        return;
+    }
+
+    
+    if (cmd == "GOTO|MISSED_SCHEDULE") {
+        prevPageName = currentPageName; missedScheduleSlot = -1;
+        sendToNextion("page missSchedule1"); currentPageName = "missSchedule1"; delay(100);
+        refreshMissedSchedulePage("missSchedule1"); return;
+    }
+
+    if (cmd.startsWith("MISSED_SLOT|")) {
+        int slot = cmd.substring(12).toInt();
+        if (slot >= 1 && slot <= MAX_SLOTS) {
+            missedScheduleSlot = slot - 1;
+            if (slots[missedScheduleSlot].enabled) {
+                String medList = "";
+                for (int m = 0; m < MAX_MEDS; m++)
+                    if (slots[missedScheduleSlot].doses[m] > 0) {
+                        if (medList.length() > 0) medList += ", ";
+                        medList += String(meds[m].name) + " x" +
+                                   String(slots[missedScheduleSlot].doses[m]);
+                    }
+                sendToNextion("page confirmDisp"); currentPageName = "confirmDisp"; delay(100);
+                sendToNextion("confirmLabel.txt=\"Dispense\\r" +
+                              String(slots[missedScheduleSlot].name) +
+                              "?\\r" + medList + "\"");
+                pendingDispenseType = "MISSED";
+            }
+        }
+        return;
+    }
+
+    
+    if (cmd == "CONFIRM|DISPENSE" || cmd == "CONFIRM|YES") {
+        if (pendingDispenseType == "QUICK") {
+            runDispenseSequence("QUICK",
+                                "Quick: " + String(meds[quickDispenseMedIndex].name), false);
+        } else if (pendingDispenseType == "MISSED") {
+            if (missedScheduleSlot >= 0)
+                runDispenseSequence("MISSED",
+                                    "Missed: " + String(slots[missedScheduleSlot].name), false);
+        }
+        pendingDispenseType = "";
+        quickDispenseMedIndex = -1; quickDispenseAmount = 1; missedScheduleSlot = -1;
+        return;
+    }
+
+    if (cmd == "CANCEL|DISPENSE" || cmd == "CONFIRM|NO") {
+        pendingDispenseType = "";
+        sendToNextion("page mainMenu"); currentPageName = "mainMenu"; return;
+    }
+
+    
+    if (cmd == "REFRESH|LOGS")    { fetchLogsFromFirebase(); return; }
+    if (cmd == "PING_DISPENSER")  { sendToDispenser("PING"); return; }
+    if (cmd == "RESET_DISPENSER") { sendToDispenser("RESET|ALL"); return; }
+
+
+}
+
+
+void updateNextionClock() {
+    if (currentPageName != "mainMenu") return;
+    
+    if (!getLocalTime(&timeinfo)) return;
+    int h12 = timeinfo.tm_hour; String ap = "AM";
+    if (h12 == 0) h12 = 12; else if (h12 >= 12) { ap = "PM"; if (h12 > 12) h12 -= 12; }
+    snprintf(timeStr, sizeof(timeStr), "%02d:%02d:%02d %s",
+             h12, timeinfo.tm_min, timeinfo.tm_sec, ap.c_str());
+    const char* days[]   = {"SUN","MON","TUE","WED","THU","FRI","SAT"};
+    const char* months[] = {"JAN","FEB","MAR","APR","MAY","JUN",
+                             "JUL","AUG","SEP","OCT","NOV","DEC"};
+    snprintf(dateStr, sizeof(dateStr), "%s %02d, %04d - %s - %s",
+             months[timeinfo.tm_mon], timeinfo.tm_mday, timeinfo.tm_year + 1900,
+             days[timeinfo.tm_wday], timeStr);
+    sendToNextion("t0.txt=\"" + String(dateStr) + "\"");
+}
+
+void sendToNextion(String command) {
+    Serial1.print(command);
+    Serial1.write(0xff); Serial1.write(0xff); Serial1.write(0xff);
+    Serial1.flush();   
+}
+
+
+void refreshMedSelect() {
+    for (int i = 0; i < MAX_MEDS; i++) {
+        String n = String(meds[i].name);
+        if (n.length() == 0 || n == "Empty") n = "Empty";
+
+        bool disabled = (strcmp(meds[i].name, "Empty") == 0 || meds[i].count == 0);
+
+        
+        String display = disabled ? n : (n + " | " + String(meds[i].count));
+        sendToNextion("medName" + String(i + 1) + ".txt=\"" + display + "\"");
+        sendToNextion("medName" + String(i + 1) + ".bco=" + String(disabled ? 33840 : 32763));
+        sendToNextion("medName" + String(i + 1) + ".pco=" + String(disabled ? 50712 : 0));
+    }
+    sendToNextion("selectedMed.txt=\"Press a Medication\"");
+    sendToNextion("medAmount.val=1");
+}
+
+void refreshQuickMedSelect() {
+    for (int i = 0; i < MAX_MEDS; i++) {
+        String n = String(meds[i].name);
+        if (n.length() == 0 || n == "Empty") n = "Empty";
+
+        bool disabled = (strcmp(meds[i].name, "Empty") == 0 || meds[i].count == 0);
+        
+        
+        String display = disabled ? n : (n + " | " + String(meds[i].count));
+        sendToNextion("medName" + String(i + 1) + ".txt=\"" + display + "\"");
+        sendToNextion("medName" + String(i + 1) + ".bco=" + String(disabled ? 33840 : 62400));
+        sendToNextion("medName" + String(i + 1) + ".pco=" + String(disabled ? 50712 : 0));
+    }
+    sendToNextion("selectedMed.txt=\"Press a Medication\"");
+    sendToNextion("medAmount.val=1");
+}
+void refreshMissedSchedulePage(String pageName) {
+    int pn = pageName.charAt(pageName.length() - 1) - '0';
+    int base = (pn - 1) * 3;
+    for (int i = 0; i < 3; i++) {
+        int si = base + i; String cn = "sched" + String(si + 1);
+        if (si < MAX_SLOTS && slots[si].enabled) {
+            String name = String(slots[si].name);
+            if (name.length() > 10) name = name.substring(0, 8) + "..";
+            String d = name + " | " + String(slots[si].hour) + ":";
+            if (slots[si].minute < 10) d += "0";
+            d += String(slots[si].minute) + (slots[si].ampm ? "PM" : "AM");
+            
+            sendToNextion(cn + ".txt=\"" + d + "\"");
+        } else {
+            sendToNextion(cn + ".txt=\"Empty Slot\"");
+        }
+    }
+}
+void refreshSetScheduleButtons() {
+    if (currentSlot >= 0 && slots[currentSlot].enabled) {
+        for (int i = 0; i < MAX_MEDS; i++) { tempMeds[i].medIndex = -1; tempMeds[i].amount = 0; }
+        int bi = 0;
+        for (int m = 0; m < MAX_MEDS && bi < MAX_MEDS; m++) {
+            if (slots[currentSlot].doses[m] > 0) {
+                String bt = String(meds[m].name) + " - " + String(slots[currentSlot].doses[m]);
+                sendToNextion("med" + String(bi + 1) + ".txt=\"" + bt + "\"");
+                tempMeds[bi].medIndex = m; tempMeds[bi].amount = slots[currentSlot].doses[m]; bi++;
+            }
+        }
+        for (int i = bi; i < MAX_MEDS; i++) sendToNextion("med" + String(i + 1) + ".txt=\"Empty\"");
+    }
+}
+
+void loadSlotToForm(int idx) {
+    sendToNextion("schedName.txt=\"" + String(slots[idx].name) + "\"");
+    sendToNextion("HH.val=" + String(slots[idx].hour));
+    sendToNextion("MM.val=" + String(slots[idx].minute));
+    sendToNextion("btampm.val=" + String(slots[idx].ampm));
+    sendToNextion(String("txtampm.txt=\"") + (slots[idx].ampm ? "PM" : "AM") + "\"");
+    sendToNextion("intvH.val=" + String(slots[idx].interval));
+    String days = String(slots[idx].days);
+    for (int d = 0; d < 7 && d < (int)days.length(); d++)
+        sendToNextion("d" + String(d + 1) + ".val=" + String(days[d] - '0'));
+    sendToNextion("d8.val=" + String(days == "1111111" ? 1 : 0));
+    int bi = 0;
+    for (int m = 0; m < MAX_MEDS && bi < MAX_MEDS; m++) {
+        if (slots[idx].doses[m] > 0) {
+            String bt = String(meds[m].name) + " - " + String(slots[idx].doses[m]);
+            sendToNextion("med" + String(bi + 1) + ".txt=\"" + bt + "\"");
+            tempMeds[bi].medIndex = m; tempMeds[bi].amount = slots[idx].doses[m]; bi++;
+        }
+    }
+    for (int i = bi; i < MAX_MEDS; i++) sendToNextion("med" + String(i + 1) + ".txt=\"Empty\"");
+}
+
+void clearForm() {
+    sendToNextion("schedName.txt=\"Enter Name\""); sendToNextion("HH.val=12");
+    sendToNextion("MM.val=0"); sendToNextion("btampm.val=0");
+    sendToNextion("txtampm.txt=\"AM\""); sendToNextion("intvH.val=0");
+    for (int d = 1; d <= 8; d++) sendToNextion("d" + String(d) + ".val=0");
+    for (int m = 1; m <= MAX_MEDS; m++) sendToNextion("med" + String(m) + ".txt=\"Empty\"");
+}
+
+void refreshStorageDisplay() {
+    for (int i = 0; i < MAX_MEDS; i++) {
+        String n = String(meds[i].name);
+        if (n.length() == 0 || n == "Empty") n = "Empty";
+
+        sendToNextion("medName"  + String(i + 1) + ".txt=\"" + n + "\"");
+        sendToNextion("medCount" + String(i + 1) + ".val=" + String(meds[i].count));
+
+        int thr = (meds[i].threshold > 0) ? meds[i].threshold : 3;
+        int color;
+        if (strcmp(meds[i].name, "Empty") == 0 || meds[i].count == 0)
+            color = 63488;                    
+        else if (meds[i].count <= thr)
+            color = 64512;                    
+        else
+            color = 2016;                     
+
+        
+        sendToNextion("medCount" + String(i + 1) + ".bco=" + String(color));
+        
+        sendToNextion("medName" + String(i + 1) + ".bco=" + String(color));
+    }
+}
+
+void refreshViewSchedulePage(String pageName) {
+    int pn = pageName.charAt(pageName.length() - 1) - '0', base = (pn - 1) * 3;
+    for (int i = 0; i < 3; i++) {
+        int si = base + i; String cn = "sched" + String(si + 1);
+        if (si < MAX_SLOTS && slots[si].enabled) {
+            String display = "", name = String(slots[si].name);
+            if (name.length() > 10) name = name.substring(0, 8) + "..";
+            display += name + " | " + String(slots[si].hour) + ":";
+            if (slots[si].minute < 10) display += "0";
+            display += String(slots[si].minute) + (slots[si].ampm ? "PM" : "AM");
+            if (slots[si].interval > 0) display += " Every " + String(slots[si].interval) + " hr";
+            display += " | " + getNextAlertDisplay(si);
+            
+            sendToNextion(cn + ".txt=\"" + display + "\"");
+        } else {
+            sendToNextion(cn + ".txt=\"Empty Slot\"");
+        }
+    }
+}
+
+
+void loadAllSlots() {
+    int n = 0;
+    for (int i = 0; i < MAX_SLOTS; i++) {
+        String key = "slot" + String(i);
+        if (prefs.getBytesLength(key.c_str()) == sizeof(Schedule)) {
+            prefs.getBytes(key.c_str(), &slots[i], sizeof(Schedule));
+            if (slots[i].enabled) n++;
+            else { memset(&slots[i], 0, sizeof(Schedule)); slots[i].enabled = false; }
+        } else { memset(&slots[i], 0, sizeof(Schedule)); slots[i].enabled = false; }
+    }
+
+}
+
+void saveSlot(int idx) {
+    if (idx < 0 || idx >= MAX_SLOTS) return;
+    prefs.putBytes(("slot" + String(idx)).c_str(), &slots[idx], sizeof(Schedule));
+}
+
+void loadAllMeds() {
+    for (int i = 0; i < MAX_MEDS; i++) {
+        String key = "med" + String(i);
+        if (prefs.getBytesLength(key.c_str()) == sizeof(Medication))
+            prefs.getBytes(key.c_str(), &meds[i], sizeof(Medication));
+        else { 
+            strcpy(meds[i].name, "Empty"); 
+            meds[i].count = 0; 
+            meds[i].threshold = 0;  
+        }
+
+    }
+
+}
+
+void saveMed(int idx) {
+    if (idx < 0 || idx >= MAX_MEDS) return;
+    prefs.putBytes(("med" + String(idx)).c_str(), &meds[idx], sizeof(Medication));
+}
+
+
+void connectWiFi() {
+    
+    delay(1000);
+    
+    WiFi.begin(ssid, password);
+    int attempts = 0;
+    while (WiFi.status() != WL_CONNECTED && attempts < 30) {
+        delay(500);
+
+        attempts++;
+        yield();
+    }
+
+}`
+  },
+  {
+    name: "ArduinoDISPENSING_INTEGRATED_MAIN.ino",
+    short: "Arduino Dispensing",
+    color: "#7c3aed",
+    board: "Arduino UNO/Mega",
+    content: `#include <Servo.h>
+
+const int IR_SENSOR_PIN = 8;
+
+const int STOP_SPEED     = 90;
+const int CW_SPEED       = 83;
+const int CCW_SPEED      = 100;
+const int HOME_SPEED_CW  = 85;
+const int HOME_SPEED_CCW = 99;
+
+const float MS_PER_DEGREE_CW  = 11.6;
+const float MS_PER_DEGREE_CCW = 13.99;
+
+
+const int DOOR_SERVO_PIN     = 2;
+const int LEVER_SERVO_PIN    = 3;
+const int ROTATION_SERVO_PIN = 5;
+const int RELEASE_SERVO_PIN  = 4;
+
+int doorClosed       = 80;
+int doorOpen         = 115;
+int leverCatch       = 0;
+int leverRelease     = 40;
+int doorTriggerPoint = 27;
+int stepDelay        = 35;
+int releaseHome      = 100;
+int releaseOut       = 137;
+
+
+int releaseFlick1    = 110;
+int releaseFlick2    = 135;
+
+Servo rotationServo;
+Servo doorServo;
+Servo leverServo;
+Servo releaseServo;
+
+float currentDegrees = 0;
+int   lastDirection  = 0;
+
+
+float slotAngles[13] = {
+  0,        
+  0.00,     
+  -35.00,   
+  -60.00,   
+  -90.00,   
+  -120.00,  
+  -138.00,  
+  218.00,   
+  160.00,   
+  139.00,   
+  108.00,   
+  67.00,    
+  40.00     
+};
+
+
+String commandBuffer = "";
+bool   dispenserHandshakeDone = false;
+unsigned long lastReadyBroadcast = 0;
+
+
+void setup() {
+    Serial.begin(115200);
+    delay(3000);
+    
+    rotationServo.attach(ROTATION_SERVO_PIN);
+    rotationServo.write(STOP_SPEED);
+    doorServo.attach(DOOR_SERVO_PIN);
+    leverServo.attach(LEVER_SERVO_PIN);
+    releaseServo.attach(RELEASE_SERVO_PIN);
+    pinMode(IR_SENSOR_PIN, INPUT);
+
+    safeHome(leverServo,   leverRelease);
+    safeHome(doorServo,    doorClosed);
+    safeHome(releaseServo, releaseHome);
+
+    goHome(0);
+
+    Serial.println("DISPENSER|READY");
+    lastReadyBroadcast = millis();
+}
+
+
+void loop() {
+    if (!dispenserHandshakeDone && millis() - lastReadyBroadcast >= 3000) {
+        Serial.println("DISPENSER|READY");
+        lastReadyBroadcast = millis();
+    }
+
+    while (Serial.available() > 0) {
+        char c = Serial.read();
+        if (c == '\n' || c == '\r') {
+            commandBuffer.trim();
+            if (commandBuffer.length() > 0) {
+                dispenserHandshakeDone = true;
+                handleCommand(commandBuffer);
+                commandBuffer = "";
+            }
+        } else {
+            commandBuffer += c;
+        }
+    }
+}
+
+
+void handleCommand(String cmd) {
+
+    if (cmd.startsWith("DISPENSE|")) {
+        int firstPipe  = cmd.indexOf('|');
+        int secondPipe = cmd.indexOf('|', firstPipe + 1);
+        int slot   = cmd.substring(firstPipe + 1, secondPipe).toInt();
+        int amount = cmd.substring(secondPipe + 1).toInt();
+
+        if (slot >= 1 && slot <= 12 && amount >= 1) {
+            Serial.println("START|" + String(slot));
+            for (int i = 0; i < amount; i++) {
+                Serial.println("PROGRESS|" + String(slot) + "|" +
+                               String(i + 1) + "/" + String(amount));
+                dispenseToReleasePlatform(slot);
+                Serial.println("PILL_READY|" + String(slot));
+                waitForRelease(20000);
+            }
+            Serial.println("OK|" + String(slot));
+        } else {
+            Serial.println("ERROR|INVALID_SLOT_OR_AMOUNT");
+        }
+        return;
+    }
+
+    if (cmd == "RELEASE_PLATFORM") {
+        actuateReleasePlatform();
+        Serial.println("PLATFORM|RELEASED");
+        return;
+    }
+
+    if (cmd == "PING") {
+        Serial.println("PONG");
+        return;
+    }
+
+    if (cmd == "RESET|ALL") {
+        safeHome(leverServo,   leverRelease);
+        safeHome(doorServo,    doorClosed);
+        safeHome(releaseServo, releaseHome);
+        goHome(0);
+        Serial.println("DISPENSER|READY");
+        return;
+    }
+}
+
+
+void waitForRelease(unsigned long timeoutMs) {
+    unsigned long start = millis();
+    String buf = "";
+    while (millis() - start < timeoutMs) {
+        while (Serial.available()) {
+            char c = Serial.read();
+            if (c == '\n' || c == '\r') {
+                buf.trim();
+                if (buf == "RELEASE_PLATFORM") {
+                    actuateReleasePlatform();
+                    Serial.println("PLATFORM|RELEASED");
+                    return;
+                }
+                if (buf == "PING") Serial.println("PONG");
+                buf = "";
+            } else {
+                buf += c;
+            }
+        }
+        delay(10);
+    }
+    Serial.println("WARN|RELEASE_TIMEOUT_FORCED");
+    actuateReleasePlatform();
+    Serial.println("PLATFORM|RELEASED");
+}
+
+
+void dispenseToReleasePlatform(int slot) {
+    moveToDegree(slotAngles[slot]);
+    setSlotParameters(slot);
+    staggeredDispense();
+    goHome(-lastDirection);
+    aggressiveLeverFlick();
+}
+
+
+void actuateReleasePlatform() {
+  moveQuick(releaseServo, releaseOut);
+  delay(900);
+  moveQuick(releaseServo, releaseFlick1);
+  delay(50);
+  moveQuick(releaseServo, releaseFlick2);
+  delay(50);
+  moveQuick(releaseServo, releaseFlick1);
+  delay(50);
+  moveQuick(releaseServo, releaseFlick2);
+  delay(300);
+  moveSlowly(releaseServo, releaseHome);
+}
+
+
+void aggressiveLeverFlick() {
+  moveQuick(leverServo, 87);
+  delay(80);
+  moveQuick(leverServo, 65);
+  delay(80);
+  moveQuick(leverServo, 87);
+  delay(80);
+  moveQuick(leverServo, 70);
+  delay(80);
+  moveQuick(leverServo, 87);
+  delay(80);
+  moveSlowly(leverServo, leverRelease);
+}
+
+
+void goHome(int returnDir) {
+    rotationServo.attach(ROTATION_SERVO_PIN);
+    if (digitalRead(IR_SENSOR_PIN) == LOW) {
+        currentDegrees = 0; 
+        lastDirection = 0;
+        rotationServo.detach();  
+        return;
+    }
+    bool goingCW  = (returnDir > 0);
+    int  homeSpeed = goingCW ? HOME_SPEED_CW : HOME_SPEED_CCW;
+    rotationServo.write(homeSpeed);
+    unsigned long timeout = millis() + 10000;
+    while (digitalRead(IR_SENSOR_PIN) != LOW) {
+        if (millis() > timeout) {
+            rotationServo.write(STOP_SPEED); 
+            delay(200);
+            rotationServo.detach();
+            Serial.println("ERROR|HOMING_TIMEOUT"); 
+            return;
+        }
+    }
+    rotationServo.write(STOP_SPEED);
+    delay(100);
+    rotationServo.detach();  
+    currentDegrees = 0; 
+    lastDirection = 0;
+}
+
+void moveToDegree(float targetDeg) {
+    rotationServo.attach(ROTATION_SERVO_PIN);
+    float delta = targetDeg - currentDegrees;
+    if (delta == 0) {
+        rotationServo.detach();  
+        return;
+    }
+    float msPerDeg = (delta > 0) ? MS_PER_DEGREE_CW : MS_PER_DEGREE_CCW;
+    unsigned long duration = (unsigned long)(abs(delta) * msPerDeg);
+    lastDirection = (delta > 0) ? 1 : -1;
+    rotationServo.write(delta > 0 ? CW_SPEED : CCW_SPEED);
+    delay(duration);
+    rotationServo.write(STOP_SPEED); 
+    delay(200);
+    rotationServo.detach();  
+    currentDegrees = targetDeg;
+}
+
+
+void setSlotParameters(int slot) {
+    doorTriggerPoint = 27; leverRelease = 40;
+    switch (slot) {
+        case 1:  doorTriggerPoint = 25; leverRelease = 40; break;
+        case 2:  doorTriggerPoint = 8; leverRelease = 40; break;
+        case 3:  doorTriggerPoint = 28; leverRelease = 40; break;
+        case 4:  doorTriggerPoint = 7;  leverRelease = 40; break;
+        case 5:  doorTriggerPoint = 10; leverRelease = 40; break;
+        case 6:  doorTriggerPoint = 0; leverRelease = 40; break;
+        case 7:  doorTriggerPoint = 17; leverRelease = 40; break;
+        case 8:  doorTriggerPoint = 32; leverRelease = 40; break;
+        case 9:  doorTriggerPoint = 10; leverRelease = 40; break;
+        case 10: doorTriggerPoint = 10; leverRelease = 40; break;
+        case 11: doorTriggerPoint = 28; leverRelease = 40; break;
+        case 12: doorTriggerPoint = 25; leverRelease = 40; break;
+        default: doorTriggerPoint = 25; leverRelease = 40; break;
+    }
+}
+
+void staggeredDispense() {
+    moveSlowly(leverServo, leverCatch);
+    delay(300);
+    moveSlowly(doorServo, doorOpen);
+    delay(600);
+    int curDoor  = doorOpen;
+    int curLever = leverCatch;
+    while (curLever < leverRelease || curDoor > doorClosed) {
+        if (curLever < leverRelease) { curLever++; leverServo.write(curLever); }
+        if (curLever >= doorTriggerPoint) {
+            for (int i = 0; i < 4; i++) {
+                if (curDoor > doorClosed) { curDoor--; doorServo.write(curDoor); delay(5); }
+            }
+        }
+        delay(stepDelay);
+    }
+}
+
+void safeHome(Servo &s, int target) {
+    int current = s.read();
+    if (current <= 0 || current >= 180) current = 90;
+    while (current != target) {
+        if (current < target) current++;
+        else current--;
+        s.write(current); delay(40);
+    }
+}
+
+void moveSlowly(Servo &s, int target) {
+    int current = s.read();
+    while (current != target) {
+        if (current < target) current++;
+        else current--;
+        s.write(current); delay(25);
+    }
+}
+
+void moveQuick(Servo &s, int target) {
+    int current = s.read();
+    int step = (current < target) ? 1 : -1;
+    while (current != target) {
+        current += step;
+        s.write(current);
+        delay(2);
+    }
+}`
+  },
+  {
+    name: "pilldetect4_quantized_aithinker_MAIN.ino",
+    short: "Pill Detect",
+    color: "#10b981",
+    board: "AI Thinker",
+    content: `#define EI_CLASSIFIER_TFLITE_ENABLE_ESP_NN 0
+#define EI_CLASSIFIER_ALLOCATION_STATIC 0
+#define EI_CLASSIFIER_ALLOCATION_HEAP 1
+#define EI_CLASSIFIER_USE_PSRAM 1
+
+#define EI_CLASSIFIER_QUANTIZATION_ENABLED 1
+#define EIDSP_QUANTIZE_FILTERBANK 0
+#define EI_CLASSIFIER_INFERENCING_ENGINE EI_CLASSIFIER_TFLITE
+
+
+#define CAMERA_MODEL_AI_THINKER
+#include <WiFi.h>
+#include <WiFiUDP.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <pilldetect4_inferencing.h>
+#include "edge-impulse-sdk/dsp/image/image.hpp"
+#include "esp_camera.h"
+#include "esp_heap_caps.h"
+
+
+const char* WIFI_SSID = "POCOX4GT";
+const char* WIFI_PASS = "09201168172";
+const int   UDP_PORT  = 4210;
+const float MIN_CONF  = 0.50f;
+
+
+const char* FIREBASE_DB_HOST = "dispenser-log-33bf0-default-rtdb.firebaseio.com";
+const char* FIREBASE_IP_PATH = "/device/ip.json";
+const char* FALLBACK_S3_IP   = "10.46.201.44";
+
+static char s3_ip_resolved[24] = "";
+
+WiFiUDP udp;
+
+
+#if defined(CAMERA_MODEL_AI_THINKER)
+#define PWDN_GPIO_NUM     32
+#define RESET_GPIO_NUM    -1
+#define XCLK_GPIO_NUM      0
+#define SIOD_GPIO_NUM     26
+#define SIOC_GPIO_NUM     27
+#define Y9_GPIO_NUM       35
+#define Y8_GPIO_NUM       34
+#define Y7_GPIO_NUM       39
+#define Y6_GPIO_NUM       36
+#define Y5_GPIO_NUM       21
+#define Y4_GPIO_NUM       19
+#define Y3_GPIO_NUM       18
+#define Y2_GPIO_NUM        5
+#define VSYNC_GPIO_NUM    25
+#define HREF_GPIO_NUM     23
+#define PCLK_GPIO_NUM     22
+#endif
+
+
+#define CAM_W  320
+#define CAM_H  240
+#define EI_W   96
+#define EI_H   96
+#define INFERENCE_STACK 8192
+
+static uint8_t *rgb_buf       = nullptr;
+static uint8_t *inference_buf = nullptr;
+
+static camera_config_t camera_config = {
+    .pin_pwdn     = PWDN_GPIO_NUM,
+    .pin_reset    = RESET_GPIO_NUM,
+    .pin_xclk     = XCLK_GPIO_NUM,
+    .pin_sscb_sda = SIOD_GPIO_NUM,
+    .pin_sscb_scl = SIOC_GPIO_NUM,
+    .pin_d7       = Y9_GPIO_NUM,
+    .pin_d6       = Y8_GPIO_NUM,
+    .pin_d5       = Y7_GPIO_NUM,
+    .pin_d4       = Y6_GPIO_NUM,
+    .pin_d3       = Y5_GPIO_NUM,
+    .pin_d2       = Y4_GPIO_NUM,
+    .pin_d1       = Y3_GPIO_NUM,
+    .pin_d0       = Y2_GPIO_NUM,
+    .pin_vsync    = VSYNC_GPIO_NUM,
+    .pin_href     = HREF_GPIO_NUM,
+    .pin_pclk     = PCLK_GPIO_NUM,
+    .xclk_freq_hz = 10000000,
+    .ledc_timer   = LEDC_TIMER_0,
+    .ledc_channel = LEDC_CHANNEL_0,
+    .pixel_format = PIXFORMAT_JPEG,
+    .frame_size   = FRAMESIZE_QVGA,
+    .jpeg_quality = 10,
+    .fb_count     = 1,
+    .fb_location  = CAMERA_FB_IN_PSRAM,
+    .grab_mode    = CAMERA_GRAB_WHEN_EMPTY,
+};
+
+
+bool fetchS3IPFromFirebase() {
+    if (WiFi.status() != WL_CONNECTED) return false;
+
+    WiFiClientSecure client;
+    client.setInsecure();
+
+    HTTPClient http;
+    String url = String("https://") + FIREBASE_DB_HOST + FIREBASE_IP_PATH;
+    http.begin(client, url);
+    http.setTimeout(6000);
+
+    int code = http.GET();
+    if (code == 200) {
+        String body = http.getString();
+        body.trim();
+        body.replace("\"", "");
+        body.trim();
+        if (body.length() > 6 && body.length() < 20) {
+            body.toCharArray(s3_ip_resolved, sizeof(s3_ip_resolved));
+            http.end();
+            return true;
+        }
+    }
+
+    http.end();
+    return false;
+}
+
+
+inline void fast_resize(uint8_t* src, uint8_t* dst,
+                        int src_w, int src_h, int dst_w, int dst_h) {
+    for (int y = 0; y < dst_h; y++) {
+        int src_y = (y * src_h) / dst_h;
+        if (src_y >= src_h) src_y = src_h - 1;
+        for (int x = 0; x < dst_w; x++) {
+            int src_x = (x * src_w) / dst_w;
+            if (src_x >= src_w) src_x = src_w - 1;
+            int src_idx = (src_y * src_w + src_x) * 3;
+            int dst_idx = (y  * dst_w + x)  * 3;
+            dst[dst_idx]     = src[src_idx];
+            dst[dst_idx + 1] = src[src_idx + 1];
+            dst[dst_idx + 2] = src[src_idx + 2];
+        }
+    }
+}
+
+
+static int ei_camera_get_data(size_t offset, size_t length, float *out_ptr) {
+    for (size_t i = 0; i < length; i++) {
+        size_t pixel_ix = (offset + i) * 3;
+        out_ptr[i] = (inference_buf[pixel_ix]     << 16) |
+                     (inference_buf[pixel_ix + 1] <<  8) |
+                      inference_buf[pixel_ix + 2];
+    }
+    return 0;
+}
+
+
+void sendUDP(const char* msg) {
+    if (WiFi.status() != WL_CONNECTED) return;
+    delay(5);
+    udp.beginPacket(s3_ip_resolved, UDP_PORT);
+    udp.print(msg);
+    int sent = udp.endPacket();
+    if (sent) {
+
+    } else {
+
+    }
+}
+
+
+void connectWiFi() {
+
+
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    int attempts = 0;
+    while (WiFi.status() != WL_CONNECTED && attempts < 30) {
+        delay(500);
+
+        attempts++;
+    }
+    if (WiFi.status() == WL_CONNECTED) {
+
+    } else {
+
+    }
+}
+
+
+void inference_task(void* pvParameters) {
+
+
+    uint32_t frame_count     = 0;
+    uint32_t error_count     = 0;
+    String   last_detected   = "";
+    String   pending_label   = "";
+    int      pending_count   = 0;
+    int      no_detect_frames = 0;
+    bool     exposure_locked = false;
+
+    unsigned long last_udp_send        = 0;
+    unsigned long last_empty_send      = 0;
+    const unsigned long UDP_THROTTLE_MS   = 500;  
+    const unsigned long EMPTY_THROTTLE_MS = 1000; 
+
+    sensor_t *s = esp_camera_sensor_get();
+
+    while (1) {
+        camera_fb_t *fb = esp_camera_fb_get();
+        if (!fb) {
+            error_count++;
+            if (error_count % 20 == 0)
+
+            vTaskDelay(pdMS_TO_TICKS(50));
+            if (error_count > 100) esp_restart();
+            continue;
+        }
+
+        error_count = 0;
+        frame_count++;
+
+        
+        if (!exposure_locked && frame_count > 10) {
+            if (s) {
+                s->set_exposure_ctrl(s, 0);
+                s->set_gain_ctrl(s, 0);
+                exposure_locked = true;
+
+            }
+        }
+
+        bool converted = fmt2rgb888(fb->buf, fb->len, PIXFORMAT_JPEG, rgb_buf);
+        esp_camera_fb_return(fb);
+
+        if (!converted) {
+            vTaskDelay(pdMS_TO_TICKS(10));
+            continue;
+        }
+
+        fast_resize(rgb_buf, inference_buf, CAM_W, CAM_H, EI_W, EI_H);
+
+        ei::signal_t signal;
+        signal.total_length = EI_W * EI_H;
+        signal.get_data     = &ei_camera_get_data;
+
+        ei_impulse_result_t result = {0};
+        uint32_t start = millis();
+        EI_IMPULSE_ERROR err = run_classifier(&signal, &result, false);
+        uint32_t elapsed = millis() - start;
+
+        if (err != EI_IMPULSE_OK) {
+            if (frame_count % 30 == 0)
+
+            vTaskDelay(pdMS_TO_TICKS(10));
+            continue;
+        }
+
+        
+        float  max_conf  = 0;
+        String best_label = "";
+
+        for (size_t ix = 0; ix < result.bounding_boxes_count; ix++) {
+            auto bb = result.bounding_boxes[ix];
+            if (bb.value > max_conf) {
+                max_conf   = bb.value;
+                best_label = bb.label;
+            }
+        }
+
+        
+        if (max_conf > 0.3f) {
+
+        }
+
+        unsigned long now = millis();
+
+        if (max_conf > MIN_CONF && best_label != "empty") {
+            
+            no_detect_frames = 0;
+
+            if (best_label == pending_label) {
+                pending_count++;
+            } else {
+                pending_label = best_label;
+                pending_count = 1;
+            }
+
+            
+            if (now - last_udp_send >= UDP_THROTTLE_MS) {
+                last_udp_send = now;
+                char msg[64];
+                snprintf(msg, sizeof(msg), "PILL|%s|%.3f",
+                         best_label.c_str(), max_conf);
+                sendUDP(msg);
+            }
+
+        } else {
+            
+            pending_count = 0;
+            pending_label = "";
+            no_detect_frames++;
+
+            
+            if (no_detect_frames >= 5 && last_detected != "") {
+
+                last_detected = "";
+            }
+
+            
+            
+            if (now - last_empty_send >= EMPTY_THROTTLE_MS) {
+                last_empty_send = now;
+                sendUDP("PILL|empty|0.000");
+            }
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }  
+}
+
+
+void setup() {
+    Serial.begin(115200);
+    delay(1000);
+
+
+    connectWiFi();
+
+    
+
+    if (fetchS3IPFromFirebase()) {
+
+    } else {
+        strncpy(s3_ip_resolved, FALLBACK_S3_IP, sizeof(s3_ip_resolved));
+
+    }
+
+
+    if (WiFi.status() == WL_CONNECTED) {
+        udp.begin(UDP_PORT);
+
+    }
+
+    
+    rgb_buf = (uint8_t*)heap_caps_malloc(CAM_W * CAM_H * 3, MALLOC_CAP_SPIRAM);
+    inference_buf = (uint8_t*)heap_caps_aligned_alloc(
+                        16, EI_W * EI_H * 3, MALLOC_CAP_SPIRAM);
+
+    if (!rgb_buf || !inference_buf) {
+
+        while(1) delay(1000);
+    }
+
+    
+    esp_err_t err = esp_camera_init(&camera_config);
+    if (err != ESP_OK) {
+
+        while(1) delay(1000);
+    }
+
+    
+    
+    sensor_t *s = esp_camera_sensor_get();
+    if (s) {
+        s->set_framesize(s,      FRAMESIZE_QVGA);
+        s->set_quality(s,        10);
+        s->set_brightness(s,      1);
+        s->set_contrast(s,        2);
+        s->set_saturation(s,      1);
+        s->set_sharpness(s,       1);
+        s->set_whitebal(s,        1);
+        s->set_awb_gain(s,        1);
+        s->set_exposure_ctrl(s,   1);
+        s->set_aec2(s,            1);
+        s->set_ae_level(s,        1);
+        s->set_aec_value(s,     600);
+        s->set_gain_ctrl(s,       1);
+        s->set_agc_gain(s,        3);
+
+    }
+
+    
+    camera_fb_t *fb = esp_camera_fb_get();
+    if (fb) {
+
+        esp_camera_fb_return(fb);
+    }
+
+    
+    run_classifier_init();
+
+
+    
+    xTaskCreatePinnedToCore(inference_task, "Inference",
+                            INFERENCE_STACK, NULL, 5, NULL, 1);
+
+
+}
+
+void loop() {
+    static unsigned long lastCheck  = 0;
+    static unsigned long lastIPSync = 0;
+
+    
+    if (millis() - lastCheck > 10000) {
+        lastCheck = millis();
+        if (WiFi.status() != WL_CONNECTED) {
+
+            WiFi.reconnect();
+        }
+    }
+
+    
+    if (millis() - lastIPSync > 300000UL && WiFi.status() == WL_CONNECTED) {
+        lastIPSync = millis();
+
+        if (fetchS3IPFromFirebase()) {
+
+        }
+    }
+
+    vTaskDelay(1000);
+}`
+  },
+  {
+    name: "ESP32DEV_VOICE_MAIN.ino",
+    short: "Voice Module",
+    color: "#f59e0b",
+    board: "ESP32 Dev",
+    content: `#include <WiFi.h>
+#include <WiFiUDP.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <voice_inferencing.h>
+#include "driver/i2s.h"
+
+
+const char* WIFI_SSID = "POCOX4GT";
+const char* WIFI_PASS = "09201168172";
+
+
+const char* FIREBASE_DB_HOST = "dispenser-log-33bf0-default-rtdb.firebaseio.com";
+const char* FIREBASE_IP_PATH = "/device/ip.json";
+const char* FALLBACK_S3_IP   = "10.46.201.44";   
+const int   S3_UDP_PORT      = 4210;
+
+static char s3_ip_resolved[24] = "";
+
+WiFiUDP udp;
+
+
+bool fetchS3IPFromFirebase() {
+    if (WiFi.status() != WL_CONNECTED) return false;
+    WiFiClientSecure client;
+    client.setInsecure();
+    HTTPClient http;
+    String url = String("https://") + FIREBASE_DB_HOST + FIREBASE_IP_PATH;
+    http.begin(client, url);
+    http.setTimeout(6000);
+    int code = http.GET();
+    if (code == 200) {
+        String body = http.getString();
+        body.trim();
+        body.replace("\"", "");
+        body.trim();
+        if (body.length() > 6 && body.length() < 20) {
+            body.toCharArray(s3_ip_resolved, sizeof(s3_ip_resolved));
+            http.end();
+            return true;
+        }
+    }
+
+    http.end();
+    return false;
+}
+
+
+#define I2S_WS  25
+#define I2S_SD  32
+#define I2S_SCK 33
+
+
+const float    CONFIDENCE_THRESHOLD   = 0.7f;   
+const int      REQUIRED_CONFIRMATIONS = 2;       
+const uint32_t LOCKOUT_MS             = 3000;
+
+static const uint32_t SAMPLE_BUF_SIZE = 2048;
+static signed short   sampleBuffer[SAMPLE_BUF_SIZE];
+static bool           record_status = true;   
+
+static bool   micRunning           = false;
+static int    consecutive_dispense = 0;
+
+typedef struct {
+    signed short *buffers[2];
+    unsigned char buf_select;
+    unsigned char buf_ready;
+    unsigned int  buf_count;
+    unsigned int  n_samples;
+} inference_t;
+static inference_t inference;
+
+
+static int  i2s_init(uint32_t sampling_rate);
+static void capture_samples(void* arg);
+static void audio_inference_callback(uint32_t n_bytes);
+static bool microphone_inference_start(uint32_t n_samples);
+static bool microphone_inference_record(void);
+static int  microphone_audio_signal_get_data(size_t offset, size_t length, float *out_ptr);
+static void runInferenceCycle();
+
+
+void setup() {
+    Serial.begin(115200);
+    delay(500);
+
+
+    
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+
+    int attempts = 0;
+    while (WiFi.status() != WL_CONNECTED && attempts < 30) {
+        delay(500);
+    }
+    if (WiFi.status() == WL_CONNECTED) {
+
+    } else {
+
+    }
+
+    
+
+    if (fetchS3IPFromFirebase()) {
+
+    } else {
+        strncpy(s3_ip_resolved, FALLBACK_S3_IP, sizeof(s3_ip_resolved));
+
+    }
+
+
+    udp.begin(S3_UDP_PORT);
+    run_classifier_init();
+
+
+    
+    if (microphone_inference_start(EI_CLASSIFIER_SLICE_SIZE)) {
+        micRunning    = true;
+        record_status = true;
+
+    } else {
+
+    }
+
+
+}
+
+
+void loop() {
+    if (micRunning) {
+        runInferenceCycle();
+    }
+
+    
+    static unsigned long lastWifiCheck = 0;
+    if (millis() - lastWifiCheck > 15000) {
+        lastWifiCheck = millis();
+        if (WiFi.status() != WL_CONNECTED) {
+
+            WiFi.reconnect();
+            if (!micRunning) {
+                if (microphone_inference_start(EI_CLASSIFIER_SLICE_SIZE)) {
+                    micRunning    = true;
+                    record_status = true;
+                }
+            }
+        }
+    }
+
+    
+    
+    static unsigned long lastIPSync = 0;
+    if (millis() - lastIPSync > 300000UL && WiFi.status() == WL_CONNECTED) {
+        lastIPSync = millis();
+
+        if (fetchS3IPFromFirebase()) {
+
+        }
+    }
+
+    delay(5);
+}
+
+
+static void runInferenceCycle() {
+    if (!microphone_inference_record()) return;
+
+    signal_t signal;
+    signal.total_length = EI_CLASSIFIER_SLICE_SIZE;
+    signal.get_data     = &microphone_audio_signal_get_data;
+    ei_impulse_result_t result = {0};
+
+    unsigned long t0 = millis();
+    EI_IMPULSE_ERROR err = run_classifier_continuous(&signal, &result, false);
+    unsigned long inferMs = millis() - t0;
+
+    if (err != EI_IMPULSE_OK) return;
+
+    float dispense_score = 0.0f;
+    for (size_t ix = 0; ix < EI_CLASSIFIER_LABEL_COUNT; ix++) {
+        if (String(result.classification[ix].label) == "dispense") {
+            dispense_score = result.classification[ix].value;
+        }
+    }
+
+    if (dispense_score > CONFIDENCE_THRESHOLD) {
+        consecutive_dispense++;
+
+    } else {
+        consecutive_dispense = 0;
+    }
+
+    if (consecutive_dispense >= REQUIRED_CONFIRMATIONS) {
+
+
+        char msg[64];
+        snprintf(msg, sizeof(msg), "VOICE|dispense|%.2f|%lu", dispense_score, inferMs);
+        udp.beginPacket(s3_ip_resolved, S3_UDP_PORT);
+        udp.print(msg);
+        udp.endPacket();
+
+
+        consecutive_dispense = 0;
+        delay(LOCKOUT_MS);  
+    }
+}
+
+
+static int i2s_init(uint32_t sampling_rate) {
+    i2s_config_t cfg = {
+        .mode                = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX),
+        .sample_rate         = sampling_rate,
+        .bits_per_sample     = I2S_BITS_PER_SAMPLE_16BIT,
+        .channel_format      = I2S_CHANNEL_FMT_ONLY_LEFT,
+        .communication_format= I2S_COMM_FORMAT_I2S,
+        .intr_alloc_flags    = ESP_INTR_FLAG_LEVEL1,
+        .dma_buf_count       = 8,
+        .dma_buf_len         = 512,
+        .use_apll            = false
+    };
+    i2s_pin_config_t pins = {
+        .bck_io_num   = I2S_SCK,
+        .ws_io_num    = I2S_WS,
+        .data_out_num = -1,
+        .data_in_num  = I2S_SD
+    };
+    i2s_driver_install(I2S_NUM_0, &cfg, 0, NULL);
+    return i2s_set_pin(I2S_NUM_0, &pins);
+}
+
+static void capture_samples(void* arg) {
+    size_t bytes_read = 0;
+    while (record_status) {
+        i2s_read(I2S_NUM_0, (void*)sampleBuffer, (uint32_t)(uintptr_t)arg,
+                 &bytes_read, portMAX_DELAY);
+        
+        for (int x = 0; x < (int)(bytes_read / 2); x++)
+            sampleBuffer[x] = (int16_t)(sampleBuffer[x]) * 64;  
+        audio_inference_callback(bytes_read);
+    }
+    vTaskDelete(NULL);
+}
+
+static void audio_inference_callback(uint32_t n_bytes) {
+    for (int i = 0; i < (int)(n_bytes >> 1); i++) {
+        inference.buffers[inference.buf_select][inference.buf_count++] = sampleBuffer[i];
+        if (inference.buf_count >= inference.n_samples) {
+            inference.buf_select ^= 1;
+            inference.buf_count   = 0;
+            inference.buf_ready   = 1;
+        }
+    }
+}
+
+static bool microphone_inference_start(uint32_t n_samples) {
+    inference.buffers[0] = (signed short *)malloc(n_samples * sizeof(signed short));
+    inference.buffers[1] = (signed short *)malloc(n_samples * sizeof(signed short));
+    if (!inference.buffers[0] || !inference.buffers[1]) return false;
+    inference.buf_select = 0;
+    inference.buf_count  = 0;
+    inference.n_samples  = n_samples;
+    inference.buf_ready  = 0;
+    i2s_init(EI_CLASSIFIER_FREQUENCY);
+    record_status = true;
+    xTaskCreate(capture_samples, "CaptureSamples", 10240,
+                (void*)(uintptr_t)SAMPLE_BUF_SIZE, 1, NULL);
+    return true;
+}
+
+static bool microphone_inference_record(void) {
+    if (inference.buf_ready == 0) return false;
+    inference.buf_ready = 0;
+    return true;
+}
+
+static int microphone_audio_signal_get_data(size_t offset, size_t length, float *out_ptr) {
+    numpy::int16_to_float(&inference.buffers[inference.buf_select ^ 1][offset],
+                          out_ptr, length);
+    return 0;
+}`
+  }
+];
+
+// ═══════════════════════════════════════════════
+// SYNTAX HIGHLIGHTING
+// ═══════════════════════════════════════════════
+function highlight(code) {
+  return code.split('\n').map((line, i) => {
+    let hl = escHtml(line);
+    if (/^\s*\/\//.test(line)) {
+      hl = '<span class="cmt">' + hl + '</span>';
+    } else if (/^\s*#/.test(line)) {
+      hl = hl.replace(/^(\s*)(#\w+)/, '$1<span class="pre">$2</span>');
+    } else {
+      ['void','bool','int','float','char','const','static','unsigned','long',
+       'return','if','else','while','for','switch','case','break','continue',
+       'struct','typedef','enum','nullptr','true','false','inline','sizeof','default'
+      ].forEach(k => {
+        hl = hl.replace(new RegExp('\\b(' + k + ')\\b', 'g'), '<span class="kw">$1</span>');
+      });
+      hl = hl.replace(/(&quot;[^&]*&quot;)/g, '<span class="str">$1</span>');
+      hl = hl.replace(/\b(\d+\.?\d*[fFuUlL]*)\b/g, '<span class="num">$1</span>');
+    }
+    return `<div class="code-line"><span class="line-num">${i+1}</span><span class="line-content">${hl}</span></div>`;
+  }).join('');
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ═══════════════════════════════════════════════
+// STATE & TABS
+// ═══════════════════════════════════════════════
+let activeIdx = 0;
+
+function buildTabs() {
+  const row = document.getElementById('tabRow');
+  FILES.forEach((f, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn' + (i === 0 ? ' active' : '');
+    btn.innerHTML = `<span class="tab-dot" style="background:${f.color}"></span>${f.short}`;
+    btn.onclick = () => switchTab(i);
+    row.appendChild(btn);
+  });
+}
+
+function switchTab(idx) {
+  activeIdx = idx;
+  const f = FILES[idx];
+  document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+  document.getElementById('activeFileChip').textContent = f.board;
+  document.getElementById('activeFileChip').style.color = f.color;
+  document.getElementById('activeFileChip').style.borderColor = f.color + '66';
+  const lines = f.content.split('\n').length;
+  document.getElementById('activeLineCount').textContent = lines + ' lines · ' + f.name;
+  document.getElementById('codeDisplay').innerHTML = highlight(f.content);
+  document.getElementById('searchInput').value = '';
+  document.getElementById('searchInfo').textContent = '';
+  document.getElementById('codeScroll').scrollTop = 0;
+}
+
+// ═══════════════════════════════════════════════
+// SEARCH
+// ═══════════════════════════════════════════════
+function doSearch(q) {
+  const display = document.getElementById('codeDisplay');
+  if (!q) {
+    display.innerHTML = highlight(FILES[activeIdx].content);
+    document.getElementById('searchInfo').textContent = '';
+    return;
+  }
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi');
+  let count = 0;
+  const html = FILES[activeIdx].content.split('\n').map((line, i) => {
+    let hl = escHtml(line);
+    const m = hl.match(re);
+    if (m) { count += m.length; hl = hl.replace(re, x => `<span class="highlight">${x}</span>`); }
+    return `<div class="code-line"><span class="line-num">${i+1}</span><span class="line-content">${hl}</span></div>`;
+  }).join('');
+  display.innerHTML = html;
+  document.getElementById('searchInfo').textContent = count ? `${count} match${count!==1?'es':''}` : 'No matches';
+}
+
+// ═══════════════════════════════════════════════
+// ACTIONS
+// ═══════════════════════════════════════════════
+function copyCode() {
+  navigator.clipboard.writeText(FILES[activeIdx].content).then(() => {
+    const btn = event.target;
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => btn.textContent = '⎘ Copy all', 1500);
+  });
+}
+
+function downloadCode() {
+  const f = FILES[activeIdx];
+  const blob = new Blob([f.content], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = f.name;
+  a.click();
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  buildTabs();
+  switchTab(0);
+});
+</script>
+</body>
+</html>
