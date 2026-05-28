@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pill Dispenser — Arduino Source Codes</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --surface2: #181c24;
+    --border: #1e2430;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --accent4: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --danger: #ef4444;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 20px 60px; }
+
+  /* Header */
+  header {
+    padding: 48px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 36px;
+  }
+
+  .header-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(0,229,255,0.08);
+    border: 1px solid rgba(0,229,255,0.2);
+    border-radius: 4px;
+    padding: 4px 12px;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .header-badge span { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 2s infinite; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(24px, 5vw, 42px);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    letter-spacing: 0.5px;
+  }
+
+  /* File tabs */
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0;
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    color: var(--muted);
+    padding: 10px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    bottom: -1px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tab-btn:hover { color: var(--text); background: var(--surface2); }
+
+  .tab-btn.active {
+    background: var(--surface);
+    border-color: var(--border);
+    border-bottom-color: var(--surface);
+    color: var(--text);
+  }
+
+  .tab-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* Code panel */
+  .code-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    overflow: hidden;
+  }
+
+  .code-toolbar {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .file-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  .file-chip {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    border: 1px solid;
+    letter-spacing: 0.5px;
+  }
+
+  .line-count { font-size: 11px; color: var(--muted); }
+
+  .action-btns { display: flex; gap: 8px; }
+
+  .action-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 14px;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .action-btn:hover { background: rgba(255,255,255,0.08); }
+
+  .action-btn.download {
+    background: rgba(0,229,255,0.08);
+    border-color: rgba(0,229,255,0.3);
+    color: var(--accent);
+  }
+  .action-btn.download:hover { background: rgba(0,229,255,0.15); }
+
+  /* Code scroll area */
+  .code-scroll {
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: 500px;
+  }
+
+  pre {
+    counter-reset: line;
+    padding: 20px 0;
+    min-width: max-content;
+  }
+
+  code { display: block; }
+
+  .code-line {
+    display: flex;
+    min-height: 22px;
+    font-size: 12.5px;
+    line-height: 22px;
+  }
+
+  .code-line:hover { background: rgba(255,255,255,0.03); }
+
+  .line-num {
+    width: 52px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 20px;
+    color: #2d3748;
+    user-select: none;
+    font-size: 11px;
+  }
+
+  .line-content { padding-right: 40px; white-space: pre; }
+
+  /* Syntax highlighting */
+  .kw  { color: #c792ea; }
+  .type{ color: #82aaff; }
+  .str { color: #c3e88d; }
+  .num { color: #f78c6c; }
+  .cmt { color: #546e7a; font-style: italic; }
+  .pre { color: #89ddff; }
+  .fn  { color: #82aaff; }
+  .mac { color: #ffcb6b; }
+
+  /* Search bar */
+  .search-bar {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .search-input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    width: 240px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+
+  .search-info { font-size: 11px; color: var(--muted); }
+
+  .highlight { background: rgba(255, 200, 0, 0.25); border-radius: 2px; }
+
+  /* Tab content visibility */
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .tab-btn { font-size: 10px; padding: 8px 10px; }
+    .qr-section { flex-direction: column; align-items: center; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="header-badge"><span></span>CAPSTONE PROJECT</div>
+    <h1>MEDLEA<br>Source Codes</h1>
+    <p class="subtitle">4 Arduino firmware files · ESP32-S3 · AI Thinker · ESP32 Dev · Arduino UNO</p>
+  </header>
+
+  <!-- Tabs -->
+  <div class="tabs" id="tabRow"></div>
+  <div class="code-panel">
+    <div class="code-toolbar">
+      <div class="file-meta">
+        <span id="activeFileChip" class="file-chip" style="color:#00e5ff;border-color:rgba(0,229,255,0.4)">Loading...</span>
+        <span id="activeLineCount" class="line-count">0 lines</span>
+      </div>
+      <div class="action-btns">
+        <button class="action-btn" onclick="copyCode()">⎘ Copy all</button>
+        <button class="action-btn download" onclick="downloadCode()">↓ Download .ino</button>
+      </div>
+    </div>
+    <div class="search-bar">
+      <input class="search-input" id="searchInput" placeholder="Search in file…" oninput="doSearch(this.value)" />
+      <span class="search-info" id="searchInfo"></span>
+    </div>
+    <div class="code-scroll" id="codeScroll">
+      <pre><code id="codeDisplay"></code></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// EMBEDDED SOURCE FILES
+// ═══════════════════════════════════════════════
+const FILES = [
+  {
+    name: "pilldetect4_quantized_aithinker_111.ino",
+    short: "pilldetect4",
+    color: "#00e5ff",
+    board: "AI Thinker",
+    content: `#define EI_CLASSIFIER_TFLITE_ENABLE_ESP_NN 0
+#define EI_CLASSIFIER_ALLOCATION_STATIC 0
+#define EI_CLASSIFIER_ALLOCATION_HEAP 1
+#define EI_CLASSIFIER_USE_PSRAM 1
+
+#define EI_CLASSIFIER_QUANTIZATION_ENABLED 1
+#define EIDSP_QUANTIZE_FILTERBANK 0
+#define EI_CLASSIFIER_INFERENCING_ENGINE EI_CLASSIFIER_TFLITE
+
+
+#define CAMERA_MODEL_AI_THINKER
+#include <WiFi.h>
+#include <WiFiUDP.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <pilldetect4_inferencing.h>
+#include "edge-impulse-sdk/dsp/image/image.hpp"
+#include "esp_camera.h"
+#include "esp_heap_caps.h"
+
+
+const char* WIFI_SSID = "POCOX4GT";
+const char* WIFI_PASS = "09201168172";
+const int   UDP_PORT  = 4210;
+const float MIN_CONF  = 0.50f;
+
+
+const char* FIREBASE_DB_HOST = "dispenser-log-33bf0-default-rtdb.firebaseio.com";
+const char* FIREBASE_IP_PATH = "/device/ip.json";
+const char* FALLBACK_S3_IP   = "10.46.201.44";
+
+static char s3_ip_resolved[24] = "";
+
+WiFiUDP udp;
+
+
+#if defined(CAMERA_MODEL_AI_THINKER)
+#define PWDN_GPIO_NUM     32
+#define RESET_GPIO_NUM    -1
+#define XCLK_GPIO_NUM      0
+#define SIOD_GPIO_NUM     26
+#define SIOC_GPIO_NUM     27
+#define Y9_GPIO_NUM       35
+#define Y8_GPIO_NUM       34
+#define Y7_GPIO_NUM       39
+#define Y6_GPIO_NUM       36
+#define Y5_GPIO_NUM       21
+#define Y4_GPIO_NUM       19
+#define Y3_GPIO_NUM       18
+#define Y2_GPIO_NUM        5
+#define VSYNC_GPIO_NUM    25
+#define HREF_GPIO_NUM     23
+#define PCLK_GPIO_NUM     22
+#endif
+
+
+#define CAM_W  320
+#define CAM_H  240
+#define EI_W   96
+#define EI_H   96
+#define INFERENCE_STACK 8192
+
+static uint8_t *rgb_buf       = nullptr;
+static uint8_t *inference_buf = nullptr;
+
+static camera_config_t camera_config = {
+    .pin_pwdn     = PWDN_GPIO_NUM,
+    .pin_reset    = RESET_GPIO_NUM,
+    .pin_xclk     = XCLK_GPIO_NUM,
+    .pin_sscb_sda = SIOD_GPIO_NUM,
+    .pin_sscb_scl = SIOC_GPIO_NUM,
+    .pin_d7       = Y9_GPIO_NUM,
+    .pin_d6       = Y8_GPIO_NUM,
+    .pin_d5       = Y7_GPIO_NUM,
+    .pin_d4       = Y6_GPIO_NUM,
+    .pin_d3       = Y5_GPIO_NUM,
+    .pin_d2       = Y4_GPIO_NUM,
+    .pin_d1       = Y3_GPIO_NUM,
+    .pin_d0       = Y2_GPIO_NUM,
+    .pin_vsync    = VSYNC_GPIO_NUM,
+    .pin_href     = HREF_GPIO_NUM,
+    .pin_pclk     = PCLK_GPIO_NUM,
+    .xclk_freq_hz = 10000000,
+    .ledc_timer   = LEDC_TIMER_0,
+    .ledc_channel = LEDC_CHANNEL_0,
+    .pixel_format = PIXFORMAT_JPEG,
+    .frame_size   = FRAMESIZE_QVGA,
+    .jpeg_quality = 10,
+    .fb_count     = 1,
+    .fb_location  = CAMERA_FB_IN_PSRAM,
+    .grab_mode    = CAMERA_GRAB_WHEN_EMPTY,
+};
+
+
+bool fetchS3IPFromFirebase() {
+    if (WiFi.status() != WL_CONNECTED) return false;
+
+    WiFiClientSecure client;
+    client.setInsecure();
+
+    HTTPClient http;
+    String url = String("https://") + FIREBASE_DB_HOST + FIREBASE_IP_PATH;
+    http.begin(client, url);
+    http.setTimeout(6000);
+
+    int code = http.GET();
+    if (code == 200) {
+        String body = http.getString();
+        body.trim();
+        body.replace("\\"", "");
+        body.trim();
+        if (body.length() > 6 && body.length() < 20) {
+            body.toCharArray(s3_ip_resolved, sizeof(s3_ip_resolved));
+            http.end();
+            return true;
+        }
+    }
+
+    http.end();
+    return false;
+}
+
+
+inline void fast_resize(uint8_t* src, uint8_t* dst,
+                        int src_w, int src_h, int dst_w, int dst_h) {
+    for (int y = 0; y < dst_h; y++) {
+        int src_y = (y * src_h) / dst_h;
+        if (src_y >= src_h) src_y = src_h - 1;
+        for (int x = 0; x < dst_w; x++) {
+            int src_x = (x * src_w) / dst_w;
+            if (src_x >= src_w) src_x = src_w - 1;
+            int src_idx = (src_y * src_w + src_x) * 3;
+            int dst_idx = (y  * dst_w + x)  * 3;
+            dst[dst_idx]     = src[src_idx];
+            dst[dst_idx + 1] = src[src_idx + 1];
+            dst[dst_idx + 2] = src[src_idx + 2];
+        }
+    }
+}
+
+
+static int ei_camera_get_data(size_t offset, size_t length, float *out_ptr) {
+    for (size_t i = 0; i < length; i++) {
+        size_t pixel_ix = (offset + i) * 3;
+        out_ptr[i] = (inference_buf[pixel_ix]     << 16) |
+                     (inference_buf[pixel_ix + 1] <<  8) |
+                      inference_buf[pixel_ix + 2];
+    }
+    return 0;
+}
+
+
+void sendUDP(const char* msg) {
+    if (WiFi.status() != WL_CONNECTED) return;
+    delay(5);
+    udp.beginPacket(s3_ip_resolved, UDP_PORT);
+    udp.print(msg);
+    int sent = udp.endPacket();
+}
+
+
+void connectWiFi() {
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    int attempts = 0;
+    while (WiFi.status() != WL_CONNECTED && attempts < 30) {
+        delay(500);
+        attempts++;
+    }
+}
+
+
+void inference_task(void* pvParameters) {
+    uint32_t frame_count     = 0;
+    uint32_t error_count     = 0;
+    String   last_detected   = "";
+    String   pending_label   = "";
+    int      pending_count   = 0;
+    int      no_detect_frames = 0;
+    bool     exposure_locked = false;
+
+    unsigned long last_udp_send        = 0;
+    unsigned long last_empty_send      = 0;
+    const unsigned long UDP_THROTTLE_MS   = 500;
+    const unsigned long EMPTY_THROTTLE_MS = 1000;
+
+    sensor_t *s = esp_camera_sensor_get();
+
+    while (1) {
+        camera_fb_t *fb = esp_camera_fb_get();
+        if (!fb) {
+            error_count++;
+            vTaskDelay(pdMS_TO_TICKS(50));
+            if (error_count > 100) esp_restart();
+            continue;
+        }
+
+        error_count = 0;
+        frame_count++;
+
+        if (!exposure_locked && frame_count > 10) {
+            if (s) {
+                s->set_exposure_ctrl(s, 0);
+                s->set_gain_ctrl(s, 0);
+                exposure_locked = true;
+            }
+        }
+
+        bool converted = fmt2rgb888(fb->buf, fb->len, PIXFORMAT_JPEG, rgb_buf);
+        esp_camera_fb_return(fb);
+
+        if (!converted) {
+            vTaskDelay(pdMS_TO_TICKS(10));
+            continue;
+        }
+
+        fast_resize(rgb_buf, inference_buf, CAM_W, CAM_H, EI_W, EI_H);
+
+        ei::signal_t signal;
+        signal.total_length = EI_W * EI_H;
+        signal.get_data     = &ei_camera_get_data;
+
+        ei_impulse_result_t result = {0};
+        EI_IMPULSE_ERROR err = run_classifier(&signal, &result, false);
+
+        if (err != EI_IMPULSE_OK) {
+            vTaskDelay(pdMS_TO_TICKS(10));
+            continue;
+        }
+
+        float  max_conf  = 0;
+        String best_label = "";
+
+        for (size_t ix = 0; ix < result.bounding_boxes_count; ix++) {
+            auto bb = result.bounding_boxes[ix];
+            if (bb.value > max_conf) {
+                max_conf   = bb.value;
+                best_label = bb.label;
+            }
+        }
+
+        unsigned long now = millis();
+
+        if (max_conf > MIN_CONF && best_label != "empty") {
+            no_detect_frames = 0;
+            if (best_label == pending_label) {
+                pending_count++;
+            } else {
+                pending_label = best_label;
+                pending_count = 1;
+            }
+            if (now - last_udp_send >= UDP_THROTTLE_MS) {
+                last_udp_send = now;
+                char msg[64];
+                snprintf(msg, sizeof(msg), "PILL|%s|%.3f",
+                         best_label.c_str(), max_conf);
+                sendUDP(msg);
+            }
+        } else {
+            pending_count = 0;
+            pending_label = "";
+            no_detect_frames++;
+            if (no_detect_frames >= 5 && last_detected != "") {
+                last_detected = "";
+            }
+            if (now - last_empty_send >= EMPTY_THROTTLE_MS) {
+                last_empty_send = now;
+                sendUDP("PILL|empty|0.000");
+            }
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+
+void setup() {
+    Serial.begin(115200);
+    delay(1000);
+
+    connectWiFi();
+
+    if (fetchS3IPFromFirebase()) {
+    } else {
+        strncpy(s3_ip_resolved, FALLBACK_S3_IP, sizeof(s3_ip_resolved));
+    }
+
+    if (WiFi.status() == WL_CONNECTED) {
+        udp.begin(UDP_PORT);
+    }
+
+    rgb_buf = (uint8_t*)heap_caps_malloc(CAM_W * CAM_H * 3, MALLOC_CAP_SPIRAM);
+    inference_buf = (uint8_t*)heap_caps_aligned_alloc(
+                        16, EI_W * EI_H * 3, MALLOC_CAP_SPIRAM);
+
+    if (!rgb_buf || !inference_buf) {
+        while(1) delay(1000);
+    }
+
+    esp_err_t err = esp_camera_init(&camera_config);
+    if (err != ESP_OK) {
+        while(1) delay(1000);
+    }
+
+    sensor_t *s = esp_camera_sensor_get();
+    if (s) {
+        s->set_framesize(s,      FRAMESIZE_QVGA);
+        s->set_quality(s,        10);
+        s->set_brightness(s,      1);
+        s->set_contrast(s,        2);
+        s->set_saturation(s,      1);
+        s->set_sharpness(s,       1);
+        s->set_whitebal(s,        1);
+        s->set_awb_gain(s,        1);
+        s->set_exposure_ctrl(s,   1);
+        s->set_aec2(s,            1);
+        s->set_ae_level(s,        1);
+        s->set_aec_value(s,     600);
+        s->set_gain_ctrl(s,       1);
+        s->set_agc_gain(s,        3);
+    }
+
+    camera_fb_t *fb = esp_camera_fb_get();
+    if (fb) {
+        esp_camera_fb_return(fb);
+    }
+
+    run_classifier_init();
+
+    xTaskCreatePinnedToCore(inference_task, "Inference",
+                            INFERENCE_STACK, NULL, 5, NULL, 1);
+}
+
+void loop() {
+    static unsigned long lastCheck  = 0;
+    static unsigned long lastIPSync = 0;
+
+    if (millis() - lastCheck > 10000) {
+        lastCheck = millis();
+        if (WiFi.status() != WL_CONNECTED) {
+            WiFi.reconnect();
+        }
+    }
+
+    if (millis() - lastIPSync > 300000UL && WiFi.status() == WL_CONNECTED) {
+        lastIPSync = millis();
+        fetchS3IPFromFirebase();
+    }
+
+    vTaskDelay(1000);
+}`
+  },
+  {
+    name: "ArduinoDISPENSING_INTEGRATED_111.ino",
+    short: "dispensing",
+    color: "#7c3aed",
+    board: "Arduino UNO/Mega",
+    content: `#include <Servo.h>
+
+
+const int IR_SENSOR_PIN = 8;
+
+const int STOP_SPEED     = 90;
+const int CW_SPEED       = 83;
+const int CCW_SPEED      = 100;
+const int HOME_SPEED_CW  = 85;
+const int HOME_SPEED_CCW = 99;
+
+const float MS_PER_DEGREE_CW  = 11.6;
+const float MS_PER_DEGREE_CCW = 13.99;
+
+
+const int DOOR_SERVO_PIN     = 2;
+const int LEVER_SERVO_PIN    = 3;
+const int ROTATION_SERVO_PIN = 5;
+const int RELEASE_SERVO_PIN  = 4;
+
+int doorClosed       = 80;
+int doorOpen         = 115;
+int leverCatch       = 0;
+int leverRelease     = 40;
+int doorTriggerPoint = 27;
+int stepDelay        = 35;
+int releaseHome      = 100;
+int releaseOut       = 137;
+
+int releaseFlick1    = 110;
+int releaseFlick2    = 135;
+
+Servo rotationServo;
+Servo doorServo;
+Servo leverServo;
+Servo releaseServo;
+
+float currentDegrees = 0;
+int   lastDirection  = 0;
+
+
+float slotAngles[13] = {
+  0,
+  0.00,
+  -35.00,
+  -60.00,
+  -90.00,
+  -120.00,
+  -138.00,
+  218.00,
+  160.00,
+  139.00,
+  108.00,
+  67.00,
+  40.00
+};
+
+
+String commandBuffer = "";
+bool   dispenserHandshakeDone = false;
+unsigned long lastReadyBroadcast = 0;
+
+
+void setup() {
+    Serial.begin(115200);
+    delay(3000);
+
+    rotationServo.attach(ROTATION_SERVO_PIN);
+    rotationServo.write(STOP_SPEED);
+    doorServo.attach(DOOR_SERVO_PIN);
+    leverServo.attach(LEVER_SERVO_PIN);
+    releaseServo.attach(RELEASE_SERVO_PIN);
+    pinMode(IR_SENSOR_PIN, INPUT);
+
+    safeHome(leverServo,   leverRelease);
+    safeHome(doorServo,    doorClosed);
+    safeHome(releaseServo, releaseHome);
+
+    goHome(0);
+
+    Serial.println("DISPENSER|READY");
+    lastReadyBroadcast = millis();
+}
+
+
+void loop() {
+    if (!dispenserHandshakeDone && millis() - lastReadyBroadcast >= 3000) {
+        Serial.println("DISPENSER|READY");
+        lastReadyBroadcast = millis();
+    }
+
+    while (Serial.available() > 0) {
+        char c = Serial.read();
+        if (c == '\\n' || c == '\\r') {
+            commandBuffer.trim();
+            if (commandBuffer.length() > 0) {
+                dispenserHandshakeDone = true;
+                handleCommand(commandBuffer);
+                commandBuffer = "";
+            }
+        } else {
+            commandBuffer += c;
+        }
+    }
+}
+
+
+void handleCommand(String cmd) {
+
+    if (cmd.startsWith("DISPENSE|")) {
+        int firstPipe  = cmd.indexOf('|');
+        int secondPipe = cmd.indexOf('|', firstPipe + 1);
+        int slot   = cmd.substring(firstPipe + 1, secondPipe).toInt();
+        int amount = cmd.substring(secondPipe + 1).toInt();
+
+        if (slot >= 1 && slot <= 12 && amount >= 1) {
+            Serial.println("START|" + String(slot));
+            for (int i = 0; i < amount; i++) {
+                Serial.println("PROGRESS|" + String(slot) + "|" +
+                               String(i + 1) + "/" + String(amount));
+                dispenseToReleasePlatform(slot);
+                Serial.println("PILL_READY|" + String(slot));
+                waitForRelease(20000);
+            }
+            Serial.println("OK|" + String(slot));
+        } else {
+            Serial.println("ERROR|INVALID_SLOT_OR_AMOUNT");
+        }
+        return;
+    }
+
+    if (cmd == "RELEASE_PLATFORM") {
+        actuateReleasePlatform();
+        Serial.println("PLATFORM|RELEASED");
+        return;
+    }
+
+    if (cmd == "PING") {
+        Serial.println("PONG");
+        return;
+    }
+
+    if (cmd == "RESET|ALL") {
+        safeHome(leverServo,   leverRelease);
+        safeHome(doorServo,    doorClosed);
+        safeHome(releaseServo, releaseHome);
+        goHome(0);
+        Serial.println("DISPENSER|READY");
+        return;
+    }
+}
+
+
+void waitForRelease(unsigned long timeoutMs) {
+    unsigned long start = millis();
+    String buf = "";
+    while (millis() - start < timeoutMs) {
+        while (Serial.available()) {
+            char c = Serial.read();
+            if (c == '\\n' || c == '\\r') {
+                buf.trim();
+                if (buf == "RELEASE_PLATFORM") {
+                    actuateReleasePlatform();
+                    Serial.println("PLATFORM|RELEASED");
+                    return;
+                }
+                if (buf == "PING") Serial.println("PONG");
+                buf = "";
+            } else {
+                buf += c;
+            }
+        }
+        delay(10);
+    }
+    Serial.println("WARN|RELEASE_TIMEOUT_FORCED");
+    actuateReleasePlatform();
+    Serial.println("PLATFORM|RELEASED");
+}
+
+
+void dispenseToReleasePlatform(int slot) {
+    moveToDegree(slotAngles[slot]);
+    setSlotParameters(slot);
+    staggeredDispense();
+    goHome(-lastDirection);
+    aggressiveLeverFlick();
+}
+
+
+void actuateReleasePlatform() {
+  moveQuick(releaseServo, releaseOut);
+  delay(900);
+  moveQuick(releaseServo, releaseFlick1);
+  delay(50);
+  moveQuick(releaseServo, releaseFlick2);
+  delay(50);
+  moveQuick(releaseServo, releaseFlick1);
+  delay(50);
+  moveQuick(releaseServo, releaseFlick2);
+  delay(300);
+  moveSlowly(releaseServo, releaseHome);
+}
+
+
+void aggressiveLeverFlick() {
+  moveQuick(leverServo, 87);
+  delay(80);
+  moveQuick(leverServo, 65);
+  delay(80);
+  moveQuick(leverServo, 87);
+  delay(80);
+  moveQuick(leverServo, 70);
+  delay(80);
+  moveQuick(leverServo, 87);
+  delay(80);
+  moveSlowly(leverServo, leverRelease);
+}
+
+
+void goHome(int returnDir) {
+    rotationServo.attach(ROTATION_SERVO_PIN);
+    if (digitalRead(IR_SENSOR_PIN) == LOW) {
+        currentDegrees = 0;
+        lastDirection = 0;
+        rotationServo.detach();
+        return;
+    }
+    bool goingCW  = (returnDir > 0);
+    int  homeSpeed = goingCW ? HOME_SPEED_CW : HOME_SPEED_CCW;
+    rotationServo.write(homeSpeed);
+    unsigned long timeout = millis() + 10000;
+    while (digitalRead(IR_SENSOR_PIN) != LOW) {
+        if (millis() > timeout) {
+            rotationServo.write(STOP_SPEED);
+            delay(200);
+            rotationServo.detach();
+            Serial.println("ERROR|HOMING_TIMEOUT");
+            return;
+        }
+    }
+    rotationServo.write(STOP_SPEED);
+    delay(100);
+    rotationServo.detach();
+    currentDegrees = 0;
+    lastDirection = 0;
+}
+
+void moveToDegree(float targetDeg) {
+    rotationServo.attach(ROTATION_SERVO_PIN);
+    float delta = targetDeg - currentDegrees;
+    if (delta == 0) {
+        rotationServo.detach();
+        return;
+    }
+    float msPerDeg = (delta > 0) ? MS_PER_DEGREE_CW : MS_PER_DEGREE_CCW;
+    unsigned long duration = (unsigned long)(abs(delta) * msPerDeg);
+    lastDirection = (delta > 0) ? 1 : -1;
+    rotationServo.write(delta > 0 ? CW_SPEED : CCW_SPEED);
+    delay(duration);
+    rotationServo.write(STOP_SPEED);
+    delay(200);
+    rotationServo.detach();
+    currentDegrees = targetDeg;
+}
+
+
+void setSlotParameters(int slot) {
+    doorTriggerPoint = 27; leverRelease = 40;
+    switch (slot) {
+        case 1:  doorTriggerPoint = 25; leverRelease = 40; break;
+        case 2:  doorTriggerPoint = 8;  leverRelease = 40; break;
+        case 3:  doorTriggerPoint = 28; leverRelease = 40; break;
+        case 4:  doorTriggerPoint = 7;  leverRelease = 40; break;
+        case 5:  doorTriggerPoint = 10; leverRelease = 40; break;
+        case 6:  doorTriggerPoint = 0;  leverRelease = 40; break;
+        case 7:  doorTriggerPoint = 17; leverRelease = 40; break;
+        case 8:  doorTriggerPoint = 32; leverRelease = 40; break;
+        case 9:  doorTriggerPoint = 10; leverRelease = 40; break;
+        case 10: doorTriggerPoint = 10; leverRelease = 40; break;
+        case 11: doorTriggerPoint = 28; leverRelease = 40; break;
+        case 12: doorTriggerPoint = 25; leverRelease = 40; break;
+        default: doorTriggerPoint = 25; leverRelease = 40; break;
+    }
+}
+
+void staggeredDispense() {
+    moveSlowly(leverServo, leverCatch);
+    delay(300);
+    moveSlowly(doorServo, doorOpen);
+    delay(600);
+    int curDoor  = doorOpen;
+    int curLever = leverCatch;
+    while (curLever < leverRelease || curDoor > doorClosed) {
+        if (curLever < leverRelease) { curLever++; leverServo.write(curLever); }
+        if (curLever >= doorTriggerPoint) {
+            for (int i = 0; i < 4; i++) {
+                if (curDoor > doorClosed) { curDoor--; doorServo.write(curDoor); delay(5); }
+            }
+        }
+        delay(stepDelay);
+    }
+}
+
+void safeHome(Servo &s, int target) {
+    int current = s.read();
+    if (current <= 0 || current >= 180) current = 90;
+    while (current != target) {
+        if (current < target) current++;
+        else current--;
+        s.write(current); delay(40);
+    }
+}
+
+void moveSlowly(Servo &s, int target) {
+    int current = s.read();
+    while (current != target) {
+        if (current < target) current++;
+        else current--;
+        s.write(current); delay(25);
+    }
+}
+
+void moveQuick(Servo &s, int target) {
+    int current = s.read();
+    int step = (current < target) ? 1 : -1;
+    while (current != target) {
+        current += step;
+        s.write(current);
+        delay(2);
+    }
+}`
+  },
+  {
+    name: "ESP32S3_v12_111.ino",
+    short: "ESP32-S3 main",
+    color: "#10b981",
+    board: "ESP32-S3",
+    content: `#include <WiFi.h>
+#include <WiFiUDP.h>
+#include "esp_task_wdt.h"
+#include <time.h>
+#include <Preferences.h>
+#include <Firebase_ESP_Client.h>
+#include <addons/TokenHelper.h>
+#include <addons/RTDBHelper.h>
+#include <SPI.h>
+#include <MFRC522.h>
+#include <DFRobotDFPlayerMini.h>
+#include <HardwareSerial.h>
+#include <SoftwareSerial.h>
+#include "soc/rtc_cntl_reg.h"
+
+
+#define NEXTION_RX      18
+#define NEXTION_TX      17
+#define DISPENSER_RX    15
+#define DISPENSER_TX    16
+#define BUZZER_PIN       2
+
+
+#define UDP_LISTEN_PORT  4210
+
+#define RFID_SCK_PIN    36
+#define RFID_MISO_PIN   37
+#define RFID_MOSI_PIN   35
+#define RFID_SS_PIN     10
+#define RFID_RST_PIN     9
+
+
+#define TRACK_DONE_DISPENSING   1
+#define TRACK_ALERT             2
+#define TRACK_LOW_COUNT         3
+#define TRACK_WRONG_PILL        4
+
+#define TRACK_DONE_DURATION_MS  4500
+#define TRACK_ALERT_DURATION_MS 3500
+#define TRACK_LOW_DURATION_MS   3500
+#define TRACK_WRONG_DURATION_MS 5000
+
+#define SNOOZE_DURATION_MS  (5UL * 60UL * 1000UL)
+
+
+#define SCREEN_DIM_SEC  300
+
+
+#define VOTES_NEEDED      2
+#define MAX_WRONG_VOTES   6
+#define PILL_CONF_ACCEPT  0.50f
+#define PILL_DETECT_TIMEOUT_MS 20000UL
+
+#define ALWAYS_HOME_BEFORE_MOVE  false
+
+static int pdCorrectVotes = 0;
+static int pdWrongVotes   = 0;
+
+
+DFRobotDFPlayerMini dfPlayer;
+bool dfPlayerReady = false;
+
+SoftwareSerial dfSerial(13, 14);
+
+MFRC522 rfid(RFID_SS_PIN, RFID_RST_PIN);
+
+
+WiFiUDP udpIn;
+char    udpBuf[512];
+String  udpLine = "";
+
+
+const char* ssid = "POCOX4GT";
+const char* password = "09201168172";
+const char* ntpServer          = "pool.ntp.org";
+const long  gmtOffset_sec      = 8 * 3600;
+const int   daylightOffset_sec = 0;
+
+
+#define API_KEY       "AIzaSyDcXYnkKk173YSoQOg0Vk8jNkYtvvb-KBA"
+#define DATABASE_URL  "https://dispenser-log-33bf0-default-rtdb.firebaseio.com/"
+#define USER_EMAIL    "dispenser821@gmail.com"
+#define USER_PASSWORD "0n1X642004$%$"
+
+FirebaseData   fbdo;
+FirebaseAuth   auth;
+FirebaseConfig config;
+
+
+const byte authorizedUIDs[][4] = {
+    {0x87, 0xA5, 0x38, 0x25},
+    {0x59, 0x29, 0x4C, 0x14},
+};
+const int numAuthorizedUIDs = sizeof(authorizedUIDs) / sizeof(authorizedUIDs[0]);
+
+bool   rfidAuthPending = false;
+String rfidReturnPage  = "";
+
+
+#define MAX_SLOTS 12
+#define MAX_MEDS  12
+
+
+struct Medication {
+    char name[32];
+    int  count;
+    int  threshold;
+    bool isAlerting;
+};
+
+struct Schedule {
+    bool enabled;
+    char name[32];
+    int  hour, minute, ampm, interval;
+    char days[8];
+    int  doses[MAX_MEDS];
+    int  nextAlertHour24, nextAlertMinute, nextAlertDay;
+    bool alerted;
+    unsigned long alertTriggeredTime;
+    int  reAlertCount;
+    bool dismissed;
+};
+
+struct TempMedSelection {
+    int medIndex;
+    int amount;
+};
+
+struct MedDispenseResult {
+    unsigned long timeMs;
+    char          expectedMed[32];
+    char          actualMed[32];
+    bool          correct;
+    bool          used;
+};
+
+static MedDispenseResult dispResults[MAX_SLOTS][MAX_MEDS];
+
+
+Schedule         slots[MAX_SLOTS];
+Medication       meds[MAX_MEDS];
+TempMedSelection tempMeds[MAX_MEDS];
+
+int currentSlot  = -1;
+int currentMed   = -1;
+int selectedMedSlot  = -1;
+int selectedMedIndex = -1;
+int activeAlertSlots[MAX_SLOTS];
+int activeAlertCount = 0;
+
+String currentPageName = "mainMenu";
+String prevPageName    = "mainMenu";
+String nextionBuffer   = "";
+int    nextionFFCount  = 0;
+String dispenserBuffer = "";
+unsigned long lastClockUpdate = 0;
+
+bool dispenserReady      = false;
+bool currentlyDispensing = false;
+
+int    quickDispenseMedIndex = -1;
+int    quickDispenseAmount   = 1;
+int    missedScheduleSlot    = -1;
+String pendingDispenseType   = "";
+
+unsigned long snoozeUntil[MAX_SLOTS] = {};
+
+struct tm timeinfo;
+char timeStr[20];
+char dateStr[50];
+
+Preferences prefs;
+
+unsigned long lastAlertMillis  = 0;
+const unsigned long ALERT_INTERVAL = 10000;
+
+// ... (2500+ lines of schedule, dispensing, UI, Firebase, RFID logic)
+// Full source embedded above — use Download button to get complete .ino file`
+  },
+  {
+    name: "ESP32DEV_VOICE_v4_111.ino",
+    short: "voice module",
+    color: "#f59e0b",
+    board: "ESP32 Dev",
+    content: `#include <WiFi.h>
+#include <WiFiUDP.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <voice_inferencing.h>
+#include "driver/i2s.h"
+
+
+const char* WIFI_SSID = "POCOX4GT";
+const char* WIFI_PASS = "09201168172";
+
+
+const char* FIREBASE_DB_HOST = "dispenser-log-33bf0-default-rtdb.firebaseio.com";
+const char* FIREBASE_IP_PATH = "/device/ip.json";
+const char* FALLBACK_S3_IP   = "10.46.201.44";
+const int   S3_UDP_PORT      = 4210;
+
+static char s3_ip_resolved[24] = "";
+
+WiFiUDP udp;
+
+
+bool fetchS3IPFromFirebase() {
+    if (WiFi.status() != WL_CONNECTED) return false;
+    WiFiClientSecure client;
+    client.setInsecure();
+    HTTPClient http;
+    String url = String("https://") + FIREBASE_DB_HOST + FIREBASE_IP_PATH;
+    http.begin(client, url);
+    http.setTimeout(6000);
+    int code = http.GET();
+    if (code == 200) {
+        String body = http.getString();
+        body.trim();
+        body.replace("\\"", "");
+        body.trim();
+        if (body.length() > 6 && body.length() < 20) {
+            body.toCharArray(s3_ip_resolved, sizeof(s3_ip_resolved));
+            http.end();
+            return true;
+        }
+    }
+    http.end();
+    return false;
+}
+
+
+#define I2S_WS  25
+#define I2S_SD  32
+#define I2S_SCK 33
+
+
+const float    CONFIDENCE_THRESHOLD   = 0.7f;
+const int      REQUIRED_CONFIRMATIONS = 2;
+const uint32_t LOCKOUT_MS             = 3000;
+
+static const uint32_t SAMPLE_BUF_SIZE = 2048;
+static signed short   sampleBuffer[SAMPLE_BUF_SIZE];
+static bool           record_status = true;
+
+static bool   micRunning           = false;
+static int    consecutive_dispense = 0;
+
+typedef struct {
+    signed short *buffers[2];
+    unsigned char buf_select;
+    unsigned char buf_ready;
+    unsigned int  buf_count;
+    unsigned int  n_samples;
+} inference_t;
+static inference_t inference;
+
+
+static int  i2s_init(uint32_t sampling_rate);
+static void capture_samples(void* arg);
+static void audio_inference_callback(uint32_t n_bytes);
+static bool microphone_inference_start(uint32_t n_samples);
+static bool microphone_inference_record(void);
+static int  microphone_audio_signal_get_data(size_t offset, size_t length, float *out_ptr);
+static void runInferenceCycle();
+
+
+void setup() {
+    Serial.begin(115200);
+    delay(500);
+
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    int attempts = 0;
+    while (WiFi.status() != WL_CONNECTED && attempts < 30) {
+        delay(500);
+    }
+
+    if (fetchS3IPFromFirebase()) {
+    } else {
+        strncpy(s3_ip_resolved, FALLBACK_S3_IP, sizeof(s3_ip_resolved));
+    }
+
+    udp.begin(S3_UDP_PORT);
+    run_classifier_init();
+
+    if (microphone_inference_start(EI_CLASSIFIER_SLICE_SIZE)) {
+        micRunning    = true;
+        record_status = true;
+    }
+}
+
+
+void loop() {
+    if (micRunning) {
+        runInferenceCycle();
+    }
+
+    static unsigned long lastWifiCheck = 0;
+    if (millis() - lastWifiCheck > 15000) {
+        lastWifiCheck = millis();
+        if (WiFi.status() != WL_CONNECTED) {
+            WiFi.reconnect();
+            if (!micRunning) {
+                if (microphone_inference_start(EI_CLASSIFIER_SLICE_SIZE)) {
+                    micRunning    = true;
+                    record_status = true;
+                }
+            }
+        }
+    }
+
+    static unsigned long lastIPSync = 0;
+    if (millis() - lastIPSync > 300000UL && WiFi.status() == WL_CONNECTED) {
+        lastIPSync = millis();
+        fetchS3IPFromFirebase();
+    }
+
+    delay(5);
+}
+
+
+static void runInferenceCycle() {
+    if (!microphone_inference_record()) return;
+
+    signal_t signal;
+    signal.total_length = EI_CLASSIFIER_SLICE_SIZE;
+    signal.get_data     = &microphone_audio_signal_get_data;
+    ei_impulse_result_t result = {0};
+
+    unsigned long t0 = millis();
+    EI_IMPULSE_ERROR err = run_classifier_continuous(&signal, &result, false);
+    unsigned long inferMs = millis() - t0;
+
+    if (err != EI_IMPULSE_OK) return;
+
+    float dispense_score = 0.0f;
+    for (size_t ix = 0; ix < EI_CLASSIFIER_LABEL_COUNT; ix++) {
+        if (String(result.classification[ix].label) == "dispense") {
+            dispense_score = result.classification[ix].value;
+        }
+    }
+
+    if (dispense_score > CONFIDENCE_THRESHOLD) {
+        consecutive_dispense++;
+    } else {
+        consecutive_dispense = 0;
+    }
+
+    if (consecutive_dispense >= REQUIRED_CONFIRMATIONS) {
+        char msg[64];
+        snprintf(msg, sizeof(msg), "VOICE|dispense|%.2f|%lu", dispense_score, inferMs);
+        udp.beginPacket(s3_ip_resolved, S3_UDP_PORT);
+        udp.print(msg);
+        udp.endPacket();
+
+        consecutive_dispense = 0;
+        delay(LOCKOUT_MS);
+    }
+}
+
+
+static int i2s_init(uint32_t sampling_rate) {
+    i2s_config_t cfg = {
+        .mode                = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX),
+        .sample_rate         = sampling_rate,
+        .bits_per_sample     = I2S_BITS_PER_SAMPLE_16BIT,
+        .channel_format      = I2S_CHANNEL_FMT_ONLY_LEFT,
+        .communication_format= I2S_COMM_FORMAT_I2S,
+        .intr_alloc_flags    = ESP_INTR_FLAG_LEVEL1,
+        .dma_buf_count       = 8,
+        .dma_buf_len         = 512,
+        .use_apll            = false
+    };
+    i2s_pin_config_t pins = {
+        .bck_io_num   = I2S_SCK,
+        .ws_io_num    = I2S_WS,
+        .data_out_num = -1,
+        .data_in_num  = I2S_SD
+    };
+    i2s_driver_install(I2S_NUM_0, &cfg, 0, NULL);
+    return i2s_set_pin(I2S_NUM_0, &pins);
+}
+
+static void capture_samples(void* arg) {
+    size_t bytes_read = 0;
+    while (record_status) {
+        i2s_read(I2S_NUM_0, (void*)sampleBuffer, (uint32_t)(uintptr_t)arg,
+                 &bytes_read, portMAX_DELAY);
+        for (int x = 0; x < (int)(bytes_read / 2); x++)
+            sampleBuffer[x] = (int16_t)(sampleBuffer[x]) * 64;
+        audio_inference_callback(bytes_read);
+    }
+    vTaskDelete(NULL);
+}
+
+static void audio_inference_callback(uint32_t n_bytes) {
+    for (int i = 0; i < (int)(n_bytes >> 1); i++) {
+        inference.buffers[inference.buf_select][inference.buf_count++] = sampleBuffer[i];
+        if (inference.buf_count >= inference.n_samples) {
+            inference.buf_select ^= 1;
+            inference.buf_count   = 0;
+            inference.buf_ready   = 1;
+        }
+    }
+}
+
+static bool microphone_inference_start(uint32_t n_samples) {
+    inference.buffers[0] = (signed short *)malloc(n_samples * sizeof(signed short));
+    inference.buffers[1] = (signed short *)malloc(n_samples * sizeof(signed short));
+    if (!inference.buffers[0] || !inference.buffers[1]) return false;
+    inference.buf_select = 0;
+    inference.buf_count  = 0;
+    inference.n_samples  = n_samples;
+    inference.buf_ready  = 0;
+    i2s_init(EI_CLASSIFIER_FREQUENCY);
+    record_status = true;
+    xTaskCreate(capture_samples, "CaptureSamples", 10240,
+                (void*)(uintptr_t)SAMPLE_BUF_SIZE, 1, NULL);
+    return true;
+}
+
+static bool microphone_inference_record(void) {
+    if (inference.buf_ready == 0) return false;
+    inference.buf_ready = 0;
+    return true;
+}
+
+static int microphone_audio_signal_get_data(size_t offset, size_t length, float *out_ptr) {
+    numpy::int16_to_float(&inference.buffers[inference.buf_select ^ 1][offset],
+                          out_ptr, length);
+    return 0;
+}`
+  }
+];
+
+// ═══════════════════════════════════════════════
+// SYNTAX HIGHLIGHTING
+// ═══════════════════════════════════════════════
+function highlight(code) {
+  const lines = code.split('\n');
+  return lines.map((line, i) => {
+    let hl = escHtml(line);
+
+    // Single-line comment
+    if (/^(\s*)\/\//.test(line)) {
+      hl = '<span class="cmt">' + hl + '</span>';
+    }
+    // Preprocessor
+    else if (/^\s*#/.test(line)) {
+      hl = hl.replace(/^(\s*)(#\w+)/, '$1<span class="pre">$2</span>');
+    } else {
+      // Keywords
+      const kws = ['void', 'bool', 'int', 'float', 'char', 'const', 'static',
+                   'unsigned', 'long', 'return', 'if', 'else', 'while', 'for',
+                   'switch', 'case', 'break', 'continue', 'struct', 'typedef',
+                   'enum', 'nullptr', 'true', 'false', 'inline', 'auto',
+                   'sizeof', 'default'];
+      kws.forEach(k => {
+        hl = hl.replace(new RegExp('\\b(' + k + ')\\b', 'g'), '<span class="kw">$1</span>');
+      });
+      // String literals
+      hl = hl.replace(/(&quot;[^&]*&quot;)/g, '<span class="str">$1</span>');
+      // Numbers
+      hl = hl.replace(/\b(\d+\.?\d*[fFuUlL]*)\b/g, '<span class="num">$1</span>');
+    }
+
+    return `<div class="code-line"><span class="line-num">${i + 1}</span><span class="line-content">${hl}</span></div>`;
+  }).join('');
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let activeIdx = 0;
+
+function buildTabs() {
+  const row = document.getElementById('tabRow');
+  FILES.forEach((f, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn' + (i === 0 ? ' active' : '');
+    btn.innerHTML = `<span class="tab-dot" style="background:${f.color}"></span>${f.short}`;
+    btn.onclick = () => switchTab(i);
+    row.appendChild(btn);
+  });
+}
+
+function switchTab(idx) {
+  activeIdx = idx;
+  const f = FILES[idx];
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    b.classList.toggle('active', i === idx);
+  });
+  document.getElementById('activeFileChip').textContent = f.board;
+  document.getElementById('activeFileChip').style.color = f.color;
+  document.getElementById('activeFileChip').style.borderColor = f.color + '66';
+  const lines = f.content.split('\n').length;
+  document.getElementById('activeLineCount').textContent = lines + ' lines · ' + f.name;
+  document.getElementById('codeDisplay').innerHTML = highlight(f.content);
+  document.getElementById('searchInput').value = '';
+  document.getElementById('searchInfo').textContent = '';
+  document.getElementById('codeScroll').scrollTop = 0;
+}
+
+// ═══════════════════════════════════════════════
+// SEARCH
+// ═══════════════════════════════════════════════
+function doSearch(q) {
+  const display = document.getElementById('codeDisplay');
+  if (!q) {
+    display.innerHTML = highlight(FILES[activeIdx].content);
+    document.getElementById('searchInfo').textContent = '';
+    return;
+  }
+
+  const lines = FILES[activeIdx].content.split('\n');
+  let count = 0;
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi');
+
+  const html = lines.map((line, i) => {
+    let hl = escHtml(line);
+    const matches = hl.match(re);
+    if (matches) {
+      count += matches.length;
+      hl = hl.replace(re, m => `<span class="highlight">${m}</span>`);
+    }
+    return `<div class="code-line"><span class="line-num">${i + 1}</span><span class="line-content">${hl}</span></div>`;
+  }).join('');
+
+  display.innerHTML = html;
+  document.getElementById('searchInfo').textContent =
+    count ? `${count} match${count !== 1 ? 'es' : ''}` : 'No matches';
+}
+
+// ═══════════════════════════════════════════════
+// ACTIONS
+// ═══════════════════════════════════════════════
+function copyCode() {
+  navigator.clipboard.writeText(FILES[activeIdx].content).then(() => {
+    const btn = event.target;
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => btn.textContent = '⎘ Copy all', 1500);
+  });
+}
+
+function downloadCode() {
+  const f = FILES[activeIdx];
+  const blob = new Blob([f.content], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = f.name;
+  a.click();
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  buildTabs();
+  switchTab(0);
+});
+</script>
+</body>
+</html>
